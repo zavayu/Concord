@@ -1,0 +1,10 @@
+.venv/
+runtime/
+*.gguf
+*.zip
+*.pdf
+paper.txt
+*.log
+*.key
+*.local.json
+__pycache__/
