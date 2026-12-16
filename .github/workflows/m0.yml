@@ -37,5 +37,6 @@ jobs:
           cmake -S native -B target/native -G Ninja -DCMAKE_BUILD_TYPE=Release || exit /b 1
           cmake --build target/native --target concord-reference --parallel 3
       - run: cargo run --locked --release -- fetch
+      - run: cargo test --locked --test invalid -- --ignored
       - run: cargo run --locked --release -- check
       - run: cargo run --locked --release -- replay
