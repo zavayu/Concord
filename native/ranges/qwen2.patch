@@ -110,7 +110,7 @@
          auto & layer = layers[i];
  
          layer.attn_norm = create_tensor(tn(LLM_TENSOR_ATTN_NORM, "weight", i), {n_embd}, 0);
-@@ -59,7 +60,17 @@
+@@ -59,16 +60,26 @@
      ggml_tensor * cur;
      ggml_tensor * inpL;
  
@@ -129,9 +129,11 @@
  
      // inp_pos - contains the positions
      ggml_tensor * inp_pos = build_inp_pos();
-@@ -68,7 +79,7 @@
  
-     ggml_tensor * inp_out_ids = build_inp_out_ids();
+     auto * inp_attn = build_attn_inp_kv();
+ 
+-    ggml_tensor * inp_out_ids = build_inp_out_ids();
++    ggml_tensor * inp_out_ids = model.concord_end() == n_layer ? build_inp_out_ids() : nullptr;
  
 -    for (int il = 0; il < n_layer; ++il) {
 +    for (int il = model.concord_begin(); il < model.concord_end(); ++il) {
