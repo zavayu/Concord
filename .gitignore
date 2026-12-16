@@ -8,3 +8,26 @@ paper.txt
 *.key
 *.local.json
 __pycache__/
+
+# Local credentials, node configuration and runtime state
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.pfx
+*.crt
+*.key.*
+*.local.*
+*.bundle
+*.dmp
+*.sqlite*
+*.db
+*.log.*
+/private/
+/secrets/
+/captures/
+/models/
+/target/
+*.safetensors
+*.part

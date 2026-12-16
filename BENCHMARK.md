@@ -1,6 +1,6 @@
 # Windows loopback results · December 15, 2026
 
-Run `.venv/Scripts/python bench.py` after setup. This overwrites [results.json](results.json) with raw SSE-derived timings, generated text, decisions and snapshots. The test uses temporary keys and configurations on 127.0.0.1 ports 28730–31 and 28740–41. Use the supplied JSON templates unchanged. Run without Python optimization so assertions are active.
+Run `.venv/Scripts/python bench.py` after setup. This writes detailed snapshots to ignored `results.local.json`. The published [sample](results.json) omits process IDs, host timestamps, exact OS build and live device memory inventory. The test uses temporary keys and configurations on 127.0.0.1 ports 28730–31 and 28740–41. Use the supplied JSON templates unchanged. Run without Python optimization so assertions are active.
 
 One Windows 11 Home host, Ryzen 7 7800X3D (8 cores, 16 logical), 31,908 MiB visible RAM, AMD Radeon RX 9070 XT (Vulkan0, 16,304 MiB reported). Python 3.14.0, [locked packages](requirements.txt), llama.cpp b13358. Names laptop and desktop are process labels. Both use the same host RAM. No SSH, Wi-Fi, second PC or RX 7800 XT measurements.
 
@@ -34,7 +34,7 @@ The unconstrained decision avoided reloading either whole model. A warm whole GP
 
 ## Evidence of computation
 
-Native process IDs change between runs. Inspect the two PIDs and counters in each split row. The RPC process counted 34 graph operations and layer-boundary transfers after cold generation, then 66, 98 and 130 on successive requests. The initial standalone spike emitted these entries from GGML_RPC_DEBUG=2 (addresses removed).
+Inspect the participating node labels and counters in each split row. Process IDs are available in local runs. The RPC process counted 34 graph operations and layer-boundary transfers after cold generation, then 66, 98 and 130 on successive requests. The initial standalone spike emitted these entries from GGML_RPC_DEBUG=2 (addresses removed).
 
     [graph_compute] device: 0, uid: 30, n_nodes: 380, n_tensors: 543
     [set_tensor] tensor: RPC0[127.0.0.1:50052]#ffn_inp-12#0 [NONE, f32, [896, 1, 1, 1]] ... size: 3.50 KiB

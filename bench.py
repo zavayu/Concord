@@ -171,7 +171,7 @@ async def run(tmp):
                                        text=text, load=load, **event["timings"]))
             finally:
                 native.stop()
-            Path("results.json").write_text(json.dumps(dict(python=platform.python_version(),
+            Path("results.local.json").write_text(json.dumps(dict(python=platform.python_version(),
                 os=platform.platform(), body=BODY, rows=rows, direct=direct), indent=2))
     finally:
         for p in processes:

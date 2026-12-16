@@ -2,7 +2,7 @@
 
 One loopback endpoint on the computer running your client. Run a whole model here, run it on a paired worker, or split one forward pass between this CPU and a worker. Default placement is automatic. The service supports one verified English/multilingual text model, Qwen2.5 0.5B Instruct Q4_K_M. Expect limited answer quality from a model this small.
 
-[Architecture and plan](DESIGN.md) · [Measured results](BENCHMARK.md) · [Raw observations](results.json)
+[Architecture and plan](DESIGN.md) · [Measured results](BENCHMARK.md) · [Sanitized observations](results.json)
 
 ## One PC
 
@@ -92,6 +92,12 @@ GET /status probes live nodes and returns the latest plan, rejection reasons, re
 * If a node is absent or rejected, check status, tunnel, matching id and token, port collisions, free memory and device enumeration. A failed probe immediately expires eligibility. If needed remove a dead peer to avoid its timeout. A wrong RPC forward may fail only at load. Avoid simultaneous direct clients on workers.
 * On native failure check the pinned archive, graphics drivers and RAM. Use CPU if Vulkan is unavailable. A hard kill can leave a native child alive. Inspect its command line and PID before terminating your own orphan. Do not reuse occupied ports.
 * Run `.venv/Scripts/python -m unittest -v` for simulated policy and input tests and `.venv/Scripts/python bench.py` for full real inference. See the benchmark report for prerequisites and limitations.
+
+## Contributing without sharing private data
+
+Use synthetic prompts and example node IDs. Keep pairing material, private network addresses, diagnostic dumps and local captures outside Git. Store personal files in `private/` or use `*.local.json` configurations. Review staged changes with `git diff --cached` and verify both identities with `git var GIT_AUTHOR_IDENT` and `git var GIT_COMMITTER_IDENT` before committing.
+
+To enable the optional Python 3 pre-commit check on a new clone, review .githooks first. Set a repository-local alias and a GitHub noreply address or an alias under the reserved .invalid domain, then run `git config --local core.hooksPath .githooks` if you have no existing hooks. The check flags common secret formats, email addresses and home directories. It cannot detect every sensitive value. Review commit messages and benchmark data manually. Share a clean clone or archive, never the working directory or recovery bundles.
 
 ## Upstream software
 
