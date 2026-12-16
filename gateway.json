@@ -1,0 +1,1 @@
+{"role":"gateway","id":"laptop","port":8800,"native":8801,"key":"gateway.key","device":"CPU","limit":2048,"peers":[]}
