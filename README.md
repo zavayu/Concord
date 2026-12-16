@@ -2,12 +2,14 @@
 
 Concord is a distributed inference engine for running a chosen language model across trusted computers. The client connects to its own machine. Concord decides whether to use local hardware, another computer, or a layer split across several peers.
 
-**Status · design and validation.** The Rust service and C++ inference worker are planned. The [shared-memory experiment](ipc-bench/README.md) runs today. There is no installable `concord` command yet.
+**Status · M0 complete.** Build and verify the [native CPU reference](docs/m0.md) on Windows or Linux. The Rust fixture harness runs real Qwen inference through a C++ executable. The [shared-memory experiment](ipc-bench/README.md) remains separate. The distributed service and `concord` CLI are still planned.
 
 ## Start here
 
 | Document | Use it to |
 |---|---|
+| [M0 runbook and evidence](docs/m0.md) | Build the oracle, fetch verified fixtures and check numerical results |
+| [Backend decision](docs/m0-backend.md) | Review dependency pins, operator scope and selective-loading patch points |
 | [Engineering specification](docs/specification.md) | Understand scope, invariants, placement, resource policy and interfaces |
 | [Runtime and peer contracts](docs/contracts.md) | Implement interoperable workers, leases, tensor transport and recovery |
 | [Implementation plan](docs/implementation.md) | Pick up the next task and verify milestone exit criteria |
@@ -15,7 +17,7 @@ Concord is a distributed inference engine for running a chosen language model ac
 
 The specification governs product behavior. The contracts refine it. The plan tracks delivery. Change these together when a decision changes. Historical documents describe only their tagged revision.
 
-**Next engineering task** — establish a reproducible native build and deterministic one-device reference, then prove selective layer loading. The decisive capacity test is a model that fits only when at least two peers contribute memory.
+**Next engineering task** — M1 will prove selective layer loading and staged execution against the M0 reference. The decisive capacity test is a model that fits only when at least two peers contribute memory.
 
 ## Contributing
 

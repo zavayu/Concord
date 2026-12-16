@@ -1,6 +1,6 @@
 # Concord implementation plan
 
-Revision 0.1 · 2026-12-16 · All native milestones below are open. The [IPC spike](../ipc-bench/README.md) is evidence for M2 only. The [archived Python results](retirement.md) are a historical comparison. Neither passes the native release gates.
+Revision 0.2 · 2026-12-16 · M0 passed locally. M1–M7 remain open. The [IPC spike](../ipc-bench/README.md) is evidence for M2 only. The [archived Python results](retirement.md) are a historical comparison.
 
 Use [C1–C7](specification.md) as product requirements and [contracts](contracts.md) for behavior. Work in small, reviewable commits. For each milestone record revision, dependencies, commands, test results, raw local evidence location, sanitized summary, failures and unresolved platform gaps. Change a gate only through a documented decision. Dates depend on hardware access and upstream integration.
 
@@ -24,6 +24,8 @@ Create modules as needed. Avoid empty scaffolding. Commit Rust lockfiles, native
 ## 2. Delivery sequence
 
 ### M0 — Reproducible reference and dependency decision · C1, C7
+
+**Complete on Windows and Linux under WSL2.** See the [reproduction guide and measurements](m0.md) and [dependency decision](m0-backend.md). The two CPU jobs are defined for CI. Hosted execution is pending.
 
 1. Create the native build, Rust workspace and Windows/Linux CPU test jobs. Record tested Rust, CMake, compiler, SDK, driver and backend versions. Add formatting, lint and dependency checks.
 2. Compare a pinned upstream llama.cpp revision with Prima.cpp's selective loader, KV allocator and graph builder. Document exact patch points, supported operator subset, upstream licenses and update procedure. Use the retired b13358 build as a comparator only.
@@ -133,7 +135,7 @@ For each scenario compute placement regret as `(median_auto − best_matched_man
 
 ## 4. Immediate backlog and unresolved decisions
 
-1. Pin the candidate runtime revision, document upstream licensing, create the fixture manifest and generate the CPU golden reference.
+1. Keep the M0 reference unmodified as a control. Start a separate range-enabled build using the [patch map](m0-backend.md).
 2. Implement range ownership and allocation accounting for Qwen2. Compare staged and monolithic logits before adding sockets.
 3. Promote the IPC spike to a fault-tested native harness. Freeze wire version one only after the split path is measured.
 4. Resolve production pairing library, profile freshness, admission margins, model-family expansion and release license in small decision records with test evidence. Native implementation, Linux execution and physical dual-host results remain future work.
