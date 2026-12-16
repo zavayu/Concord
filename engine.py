@@ -1,4 +1,4 @@
-"""Personal inference service. Run python engine.py --help."""
+"""Concord distributed inference service. Run python engine.py --help."""
 import argparse
 import asyncio
 import json
@@ -259,7 +259,7 @@ class Engine:
 
 
 def main():
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(description="Concord distributed inference service")
     parser.add_argument("action", choices=["init", "serve", "status", "ask"])
     parser.add_argument("config")
     parser.add_argument("prompt", nargs="?")

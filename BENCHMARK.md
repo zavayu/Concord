@@ -1,4 +1,4 @@
-# Windows loopback results · December 15, 2026
+# Concord Windows loopback results · December 15, 2026
 
 Run `.venv/Scripts/python bench.py` after setup. This writes detailed snapshots to ignored `results.local.json`. The published [sample](results.json) omits process IDs, host timestamps, exact OS build and live device memory inventory. The test uses temporary keys and configurations on 127.0.0.1 ports 28730–31 and 28740–41. Use the supplied JSON templates unchanged. Run without Python optimization so assertions are active.
 

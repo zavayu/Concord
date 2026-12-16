@@ -1,4 +1,4 @@
-# Rust to C++ activation handoff
+# Concord Rust to C++ activation handoff
 
 Run `./ipc-bench/run.cmd` from PowerShell on x64 Windows with Rust MSVC and Visual Studio 2022 Build Tools (C++ workload, Windows SDK). Tested on Windows 11, Ryzen 7 7800X3D, rustc 1.98.1 and MSVC toolset 14.44.35207. Uses only the standard libraries and Win32. Run `./ipc-bench/build/bench.exe` again for clean CSV.
 

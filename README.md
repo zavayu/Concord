@@ -1,6 +1,6 @@
-# Personal inference engine
+# Concord
 
-One loopback endpoint on the computer running your client. Run a whole model here, run it on a paired worker, or split one forward pass between this CPU and a worker. Default placement is automatic. The service supports one verified English/multilingual text model, Qwen2.5 0.5B Instruct Q4_K_M. Expect limited answer quality from a model this small.
+Concord is a distributed inference engine for running language models across your own computers. Your client connects to a single endpoint on the same machine. Run a whole model here, run it on a paired worker, or split one forward pass between this CPU and a worker. Default placement is automatic. The service supports one verified English/multilingual text model, Qwen2.5 0.5B Instruct Q4_K_M. Expect limited answer quality from a model this small.
 
 [Architecture and plan](DESIGN.md) · [Measured results](BENCHMARK.md) · [Sanitized observations](results.json)
 

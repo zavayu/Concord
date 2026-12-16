@@ -1,4 +1,8 @@
-# Decision 001 · 2026-12-15
+# Concord architecture decisions
+
+The planned Rust CLI will use the command `concord`. The current Python MVP runs through `engine.py`.
+
+## Decision 001 · 2026-12-15
 
 Target single-user Windows x64, one coordinator on the originating computer, N explicitly paired agents, one generation at a time. The desktop actually reports Windows 11 Home, Ryzen 7800X3D and RX 9070 XT. No laptop observed. Python 3.14 available, no native toolchain on PATH.
 
