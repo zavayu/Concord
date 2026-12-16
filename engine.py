@@ -12,7 +12,7 @@ import aiohttp
 from aiohttp import web
 
 from native import Native, auth, url
-from placement import CTX, MODEL, rank
+from placement import CTX, MODEL, TAIL, rank
 
 
 def validate(data):
@@ -39,6 +39,8 @@ def validate(data):
             raise ValueError(f"invalid {k}, expected {lo}..{hi}")
     if size + data["max_tokens"] > CTX:
         raise ValueError("context exceeds conservative byte budget of 2048; shorten messages")
+    if data.get("target") is not None and not isinstance(data["target"], str):
+        raise ValueError("invalid target")
     if data.get("mode", "auto") not in ("auto", "local", "remote", "partitioned"):
         raise ValueError("invalid mode")
     return math.ceil(size/3)
@@ -73,7 +75,9 @@ class Engine:
         try:
             async with asyncio.timeout(4):
                 headers = auth(Path(peer["key"]).read_text().strip())
-                async with self.http.get(url(peer["port"], "/status"), headers=headers) as r:
+                before = time.monotonic()
+                async with self.http.get(url(peer["port"], "/status"), headers=headers,
+                                         timeout=aiohttp.ClientTimeout(sock_connect=.8)) as r:
                     await check(r)
                     n = (await r.json())["nodes"][0]
                 if n["loaded"] == "local/"+name:
@@ -84,7 +88,10 @@ class Engine:
                 async with self.http.get(url(peer["port"], "/ping"), headers=headers) as r:
                     await check(r)
                     await r.read()
-                n.update(rtt=time.monotonic()-start, mib_s=peer.get("mib_s", 12))
+                n.update(rtt=time.monotonic()-start, mib_s=peer.get("mib_s", 12),
+                         probe_s=start-before)
+                if n["mib_s"] <= 0:
+                    raise ValueError("mib_s must be positive")
                 self.seen[name] = n["last_seen"] = time.time()
                 if "limit" in peer:
                     n["limit"] = min(n["limit"], peer["limit"])
@@ -123,6 +130,7 @@ class Engine:
         if self.busy:
             return web.json_response({"error": "busy, retry later"}, status=429)
         self.busy = True
+        self.plan = None
         start = time.monotonic()
         metrics = self.last = {}
         out = None
@@ -130,7 +138,7 @@ class Engine:
         try:
             if request.path == "/rpc":
                 n = await self.node.status()
-                if n["limit"] < 640:
+                if min(n["limit"], json.loads(self.path.read_text())["limit"]) < TAIL:
                     raise ValueError("insufficient RPC budget")
                 load = await self.node.prepare(self.http, "partitioned/"+n["id"], rpc=True)
                 return web.json_response(dict(load=load, pid=self.node.proc.pid))
@@ -141,6 +149,13 @@ class Engine:
             target = data.pop("target", None)
             async with asyncio.timeout(timeout):
                 nodes, peers = await self.inventory()
+                if nodes[0]["loaded"] and nodes[0]["loaded"].startswith("partitioned/"):
+                    # A restarted RPC server cannot resume the old native session.
+                    if not any(n.get("loaded") == nodes[0]["loaded"] and
+                               self.partner == (n["id"], peers[n["id"]]["rpc"], n["pid"])
+                               for n in nodes[1:]):
+                        self.node.stop()
+                        nodes[0]["loaded"] = None
                 self.plan = rank(nodes, prompt, data["max_tokens"], self.history, mode, target)
                 chosen = self.plan["chosen"]
                 if not chosen:
@@ -157,6 +172,8 @@ class Engine:
                 if peer:
                     remote = auth(Path(peer["key"]).read_text().strip())
                     if kind == "remote":
+                        if self.node.loaded == "partitioned/"+name:
+                            self.node.stop()
                         headers = remote
                         endpoint = url(peer["port"], "/v1/chat/completions")
                         data["timeout"] = timeout
@@ -278,11 +295,10 @@ def main():
                             event = json.loads(line[6:])
                             if "error" in event:
                                 raise SystemExit(event["error"])
-                            print(event["choices"][0]["delta"].get("content", ""), end="", flush=True)
+                            print(event["choices"][0]["delta"].get("content") or "", end="", flush=True)
                     raise SystemExit("stream interrupted")
         asyncio.run(client())
 
 
 if __name__ == "__main__":
     main()
-

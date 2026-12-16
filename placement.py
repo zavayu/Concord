@@ -45,7 +45,9 @@ def rank(nodes, prompt, output, history, mode="auto", target=None):
         decode = h.get("decode", (.015 + 3*rtt + .58/node["mib_s"]) if split
                        else .005 if gpu else .014)
         prefill = h.get("prefill", .002 if split else .0006 if gpu else .0025)
-        network = rtt * (3 if split else 1)
+        # The remote agent rechecks resources at admission. The initial
+        # concurrent inventory is common to all candidates.
+        network = (3*rtt if split else rtt) + node.get("probe_s", 0)
         if split and not warm and "load" not in h:
             network += 240/node["mib_s"]
         if split and "decode" in h:
@@ -63,4 +65,3 @@ def rank(nodes, prompt, output, history, mode="auto", target=None):
     return dict(chosen=best, candidates=plans, mode=mode, target=target,
                 reason="minimum predicted seconds among eligible matches" if best
                 else "no matching plan; check budget, connection, model and override")
-

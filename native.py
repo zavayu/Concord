@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import threading
 import time
 
 import aiohttp
@@ -53,6 +54,7 @@ class Native:
             self.proc.kill()
             self.proc.wait()
         self.proc = self.loaded = None
+        self.graphs = self.transfers = 0
 
     async def status(self):
         c = self.cfg
@@ -106,7 +108,6 @@ class Native:
         self.proc = subprocess.Popen(args, env=env, stdout=subprocess.PIPE if rpc
                                      else subprocess.DEVNULL, stderr=subprocess.STDOUT)
         if rpc:
-            import threading
             threading.Thread(target=self.trace, args=(self.proc.stdout,), daemon=True).start()
         try:
             async with asyncio.timeout(60):
@@ -130,4 +131,3 @@ class Native:
         except BaseException:
             self.stop()
             raise
-
