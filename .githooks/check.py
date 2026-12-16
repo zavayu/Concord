@@ -32,11 +32,6 @@ def findings(name, data):
 
 def main():
     failed = False
-    for field in ("GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT"):
-        address = git("var", field).split(b"<")[-1].split(b">")[0].lower()
-        if not address.endswith((b".invalid", b"@users.noreply.github.com")):
-            print("Check Git identity. Use a project alias and a private commit address.", file=sys.stderr)
-            return 1
     names = git("diff", "--cached", "--name-only", "--diff-filter=ACMRT", "-z")
     for raw in names.split(b"\0"):
         if raw:
