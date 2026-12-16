@@ -1,0 +1,152 @@
+--- a/include/llama.h
++++ b/include/llama.h
+@@ -366,6 +366,10 @@
+         bool no_host;         // bypass host buffer allowing extra buffers to be used
+         bool no_alloc;        // only load metadata and simulate memory allocations
+         bool load_mtp;        // whether to load MTP layers
++
++        // Concord CPU range build only. End zero preserves the upstream path.
++        int32_t concord_begin;
++        int32_t concord_end;
+     };
+ 
+     struct llama_sampler_seq_config {
+--- a/src/llama-model.h
++++ b/src/llama-model.h
+@@ -1098,6 +1098,9 @@
+     // optional, runs after the scale pass
+     virtual void post_arch_tensors(llama_model_loader &) {}
+ 
++    int concord_begin() const { return params.concord_begin; }
++    int concord_end() const { return params.concord_end ? params.concord_end : int(hparams.n_layer()); }
++
+ protected:
+     llama_model_params params;
+ 
+--- a/src/llama-model.cpp
++++ b/src/llama-model.cpp
+@@ -2003,12 +2003,19 @@
+ 
+         layers.resize(n_layer_all);
+ 
++        if (params.concord_end && (arch != LLM_ARCH_QWEN2 || params.concord_begin < 0 ||
++                params.concord_begin >= params.concord_end || params.concord_end > int(hparams.n_layer()))) {
++            throw std::runtime_error("invalid Concord Qwen2 range");
++        }
+         // call the per-model loading function
+         load_arch_tensors(ml);
+ 
+         for (int i = 0; i < n_layer_all; ++i) {
+             auto & layer = layers[i];
+ 
++            if (params.concord_end && (i < concord_begin() || i >= concord_end())) {
++                continue;
++            }
+             if (hparams.has_kv(i)) {
+                 layer.k_cache_s = create_tensor(tn(LLM_TENSOR_ATTN_K, "k_scale", i), {1}, TENSOR_NOT_REQUIRED);
+                 layer.v_cache_s = create_tensor(tn(LLM_TENSOR_ATTN_V, "v_scale", i), {1}, TENSOR_NOT_REQUIRED);
+@@ -2022,7 +2029,9 @@
+         post_arch_tensors(ml);
+     }
+ 
+-    ml.done_getting_tensors();
++    // The range runner checks an independent GGUF name/shape manifest.
++    ml.done_getting_tensors(params.concord_end != 0 &&
++            (concord_begin() != 0 || concord_end() != int(hparams.n_layer())));
+ 
+     if (per_layer_tok_embd && ml.lazy.has(per_layer_tok_embd)) {
+         LLAMA_LOG_INFO("%s: enabling prefetch for '%s'\n", __func__, per_layer_tok_embd->name);
+@@ -3596,6 +3605,11 @@
+                     }
+                 } else {
+                     llama_kv_cache::layer_filter_cb filter = nullptr;
++                    if (arch == LLM_ARCH_QWEN2 && this->params.concord_end) {
++                        filter = [this](uint32_t i) {
++                            return int(i) >= concord_begin() && int(i) < concord_end();
++                        };
++                    }
+                     llama_memory_i::layer_reuse_cb reuse = nullptr;
+                     llama_kv_cache::layer_share_cb share = nullptr;
+ 
+@@ -3748,6 +3762,8 @@
+         /*.no_host                     =*/ false,
+         /*.no_alloc                    =*/ false,
+         /*.load_mtp                    =*/ false,
++        /*.concord_begin               =*/ 0,
++        /*.concord_end                 =*/ 0,
+     };
+ 
+     return result;
+--- a/src/models/qwen2.cpp
++++ b/src/models/qwen2.cpp
+@@ -19,18 +19,19 @@
+ void llama_model_qwen2::load_arch_tensors(llama_model_loader &) {
+     LLAMA_LOAD_LOCALS;
+ 
+-    tok_embd = create_tensor(tn(LLM_TENSOR_TOKEN_EMBD, "weight"), {n_embd, n_vocab}, 0);
+-
+-    // output
+-    output_norm = create_tensor(tn(LLM_TENSOR_OUTPUT_NORM, "weight"), {n_embd}, 0);
+-    output      = create_tensor(tn(LLM_TENSOR_OUTPUT,      "weight"), {n_embd, n_vocab}, TENSOR_NOT_REQUIRED);
+-    output_b    = create_tensor(tn(LLM_TENSOR_OUTPUT,      "bias"),   {n_vocab}, TENSOR_NOT_REQUIRED);
+-    // if output is NULL, init from the input tok embed
+-    if (output == NULL) {
+-        output = create_tensor(tn(LLM_TENSOR_TOKEN_EMBD, "weight"), {n_embd, n_vocab}, TENSOR_DUPLICATED);
++    if (concord_begin() == 0) {
++        tok_embd = create_tensor(tn(LLM_TENSOR_TOKEN_EMBD, "weight"), {n_embd, n_vocab}, 0);
+     }
+-
+-    for (int i = 0; i < n_layer; ++i) {
++    if (concord_end() == n_layer) {
++        output_norm = create_tensor(tn(LLM_TENSOR_OUTPUT_NORM, "weight"), {n_embd}, 0);
++        output      = create_tensor(tn(LLM_TENSOR_OUTPUT, "weight"), {n_embd, n_vocab}, TENSOR_NOT_REQUIRED);
++        output_b    = create_tensor(tn(LLM_TENSOR_OUTPUT, "bias"), {n_vocab}, TENSOR_NOT_REQUIRED);
++        if (!output) {
++            output = create_tensor(tn(LLM_TENSOR_TOKEN_EMBD, "weight"), {n_embd, n_vocab},
++                                   tok_embd ? TENSOR_DUPLICATED : 0);
++        }
++    }
++    for (int i = concord_begin(); i < concord_end(); ++i) {
+         auto & layer = layers[i];
+ 
+         layer.attn_norm = create_tensor(tn(LLM_TENSOR_ATTN_NORM, "weight", i), {n_embd}, 0);
+@@ -59,7 +60,17 @@
+     ggml_tensor * cur;
+     ggml_tensor * inpL;
+ 
+-    inpL = build_inp_embd(model.tok_embd);
++    if (model.concord_begin() == 0) {
++        inpL = build_inp_embd(model.tok_embd);
++    } else {
++        // Raw, contiguous residual stream. Never build a token lookup on a later stage.
++        auto inp = std::make_unique<llm_graph_input_embd>(hparams.n_embd);
++        inpL = inp->embd = ggml_new_tensor_2d(ctx0, GGML_TYPE_F32, hparams.n_embd, n_tokens);
++        ggml_set_input(inpL);
++        cb(inpL, "concord_input", -1);
++        res->t_inp_embd = inpL;
++        res->add_input(std::move(inp));
++    }
+ 
+     // inp_pos - contains the positions
+     ggml_tensor * inp_pos = build_inp_pos();
+@@ -68,7 +79,7 @@
+ 
+     ggml_tensor * inp_out_ids = build_inp_out_ids();
+ 
+-    for (int il = 0; il < n_layer; ++il) {
++    for (int il = model.concord_begin(); il < model.concord_end(); ++il) {
+         ggml_tensor * inpSA = inpL;
+ 
+         // norm
+@@ -123,6 +134,11 @@
+         // input for next layer
+         inpL = cur;
+     }
++    if (model.concord_end() != n_layer) {
++        // Preserve every prefill position for the next stage.
++        res->t_embd = inpL;
++        return;
++    }
+     cur = inpL;
+ 
+     cur = build_norm(cur,

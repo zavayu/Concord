@@ -1,0 +1,15 @@
+{
+  "same_build": {
+    "max_abs_boundary": 0.00001,
+    "max_abs_logit": 0.00001,
+    "max_abs_log_perplexity": 0.00001,
+    "min_top5_overlap": 1.0,
+    "require_exact_greedy_ids": true
+  },
+  "isolated_cap_mib": 384,
+  "cases": {
+    "ocean": {"model":"qwen","cuts":"all"},
+    "shared": {"model":"tied","cuts":"all"},
+    "long": {"model":"qwen","cuts":[12]}
+  }
+}
