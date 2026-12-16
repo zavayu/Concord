@@ -1,0 +1,21 @@
+{
+  "models": {
+    "qwen": {
+      "url": "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/9217f5db79a29953eb74d5343926648285ec7e67/qwen2.5-0.5b-instruct-q4_k_m.gguf",
+      "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+      "bytes": 491400032,
+      "tied": false
+    },
+    "tied": {
+      "url": "https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/41ba88dbac95fed2528c92514c131d73eb5a174b/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf",
+      "sha256": "6eb923e7d26e9cea28811e1a8e852009b21242fb157b26149d3b188f3a8c8653",
+      "bytes": 397808192,
+      "tied": true
+    }
+  },
+  "cases": [
+    {"name":"ocean","model":"qwen","prefix":"","repeat":0,"prompt":"Write a paragraph about the ocean and its wildlife.","steps":32},
+    {"name":"long","model":"qwen","prefix":"Blue waves reach the shore. ","repeat":180,"prompt":"Write a long story about a sailor who discovers an island.","steps":128},
+    {"name":"shared","model":"tied","prefix":"","repeat":0,"prompt":"Explain how mountains form in three sentences.","steps":32}
+  ]
+}
