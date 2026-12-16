@@ -70,7 +70,8 @@ static bool observe(ggml_tensor *t, bool ask, void *opaque) noexcept {
     }
 }
 
-static json run(const char *path, int steps, const std::string &prompt) {
+static json run(const char *path, int steps, const std::string &prompt,
+                const std::vector<llama_token> &forced) {
     std::unique_ptr<gguf_context, decltype(&gguf_free)> file(
         gguf_init_from_file(path, {true, nullptr}), gguf_free);
     require(file && gguf_find_tensor(file.get(), "token_embd.weight") >= 0, "invalid GGUF");
@@ -131,6 +132,7 @@ static json run(const char *path, int steps, const std::string &prompt) {
         decode(tokens.data() + i, std::min(512, n - i));
 
     json samples = json::array();
+    json chosen_logits = json::array();
     std::vector<llama_token> generated;
     std::string output;
     for (int i = 0; i < steps; ++i) {
@@ -142,7 +144,10 @@ static json run(const char *path, int steps, const std::string &prompt) {
             if (logits[j] > logits[best])
                 best = j;
         }
-        const bool eos = llama_vocab_is_eog(vocab, best);
+        const llama_token next = forced.empty() ? best : forced.at(i);
+        require(next >= 0 && next < n_vocab, "invalid teacher token");
+        chosen_logits.push_back(logits[next]);
+        const bool eos = llama_vocab_is_eog(vocab, next);
         if (i == 0 || i == 1 || i == steps - 1 || eos) {
             std::vector<int> ids(n_vocab);
             for (int j = 0; j < n_vocab; ++j)
@@ -155,17 +160,18 @@ static json run(const char *path, int steps, const std::string &prompt) {
                 top.push_back({{"id", ids[j]}, {"logit", logits[ids[j]]}});
             samples.push_back({{"step", i}, {"hidden", trace.rows}, {"top", top}});
         }
-        generated.push_back(best);
+        generated.push_back(next);
         if (eos)
             break;
         char piece[512];
-        int len = llama_token_to_piece(vocab, best, piece, sizeof(piece), 0, false);
+        int len = llama_token_to_piece(vocab, next, piece, sizeof(piece), 0, false);
         require(len >= 0, "oversize token");
         output.append(piece, len);
         if (i + 1 < steps)
-            decode(&best, 1);
+            decode(&next, 1);
     }
     return {{"tied", tied},
+            {"chosen_logits", chosen_logits},
             {"model_bytes", llama_model_size(model.get())},
             {"peak_rss_bytes", peak_bytes()},
             {"prompt_ids", tokens},
@@ -176,14 +182,22 @@ static json run(const char *path, int steps, const std::string &prompt) {
 
 int main(int argc, char **argv) {
     try {
-        require(argc == 3, "usage: concord-reference MODEL STEPS < prompt");
+        require(argc == 3 || (argc == 4 && !strcmp(argv[3], "--force")),
+                "usage: concord-reference MODEL STEPS [--force] < prompt");
         const int steps = std::stoi(argv[2]);
         std::string prompt;
         require(steps > 0 && steps <= 2048 && std::getline(std::cin, prompt) &&
                     prompt.size() <= 65536,
                 "invalid fixture");
+        std::vector<llama_token> forced;
+        if (argc == 4) {
+            std::string line;
+            std::getline(std::cin, line);
+            forced = json::parse(line).get<std::vector<llama_token>>();
+            require(int(forced.size()) == steps, "wrong teacher sequence length");
+        }
         llama_backend_init();
-        const auto result = run(argv[1], steps, prompt);
+        const auto result = run(argv[1], steps, prompt, forced);
         llama_backend_free();
         std::cout << result.dump() << '\n';
         return 0;
