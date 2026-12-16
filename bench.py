@@ -85,7 +85,7 @@ async def run(tmp):
                 metrics = state["last"]
                 assert text and metrics["predicted_n"] == BODY["max_tokens"], (text, metrics)
                 if expected == "partitioned":
-                    assert state["nodes"][1]["graphs"] and state["nodes"][1]["activations"], state
+                    assert state["nodes"][1].get("graphs") and state["nodes"][1]["activations"], state["nodes"][1]
                 rows.append(dict(label=label, mode=mode, ttft=first, elapsed=elapsed, text=text, **state))
                 print(label, mode, metrics["key"], round(first, 3), round(elapsed, 3),
                       round(metrics["predicted_per_second"], 2), repr(text[:36]), flush=True)
@@ -120,6 +120,19 @@ async def run(tmp):
             peer["limit"] = 2048
             a.write_text(json.dumps(home))
             await request("", "auto", "unconstrained")
+            # Drop the real worker after the first chunk. No restart or DONE is legal.
+            async with s.post(base+CHAT, headers=headers,
+                              json={**BODY, "mode":"partitioned", "max_tokens":1024}) as r:
+                assert r.status == 200, await r.text()
+                await r.content.readline()
+                await asyncio.to_thread(stop, processes[-1])
+                tail = await asyncio.wait_for(r.read(), 15)
+                assert b"generation interrupted" in tail and b"[DONE]" not in tail
+            await request("local", label="peer down")
+            assert "error" in rows[-1]["nodes"][1]
+            home["peers"] = []
+            a.write_text(json.dumps(home))
+            assert len((await status())["nodes"]) == 1
             async with s.post(base+CHAT, headers=headers, json={**BODY, "timeout":.001}) as r:
                 assert r.status == 504, await r.text()
             async with s.post(base+CHAT, headers=headers, json={**BODY, "mode":"local", "max_tokens":1024}) as r:
@@ -131,9 +144,7 @@ async def run(tmp):
             await asyncio.sleep(.3)
             state = await status()
             assert not state["busy"] and "error" in state["last"], state
-            stop(processes[-1])
-            await request("local", label="peer down")
-            assert "error" in rows[-1]["nodes"][1]
+            await request("local", label="after cancel")
             direct = []
             native = Native(worker)
             try:
@@ -173,4 +184,5 @@ if __name__ == "__main__":
     else:
         with tempfile.TemporaryDirectory() as folder:
             asyncio.run(run(Path(folder)))
+
 

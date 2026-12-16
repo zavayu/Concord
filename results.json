@@ -1,0 +1,2398 @@
+{
+  "python": "3.14.0",
+  "os": "Windows 11",
+  "body": {
+    "model": "qwen2.5-0.5b-instruct-q4_k_m",
+    "stream": true,
+    "temperature": 0,
+    "seed": 42,
+    "max_tokens": 32,
+    "messages": [
+      {
+        "role": "user",
+        "content": "Write a paragraph about the ocean and its wildlife."
+      }
+    ]
+  },
+  "rows": [
+    {
+      "label": "cold",
+      "mode": "local",
+      "ttft": 0.6334709999791812,
+      "elapsed": 0.8550834999768995,
+      "text": "The ocean, a vast and mysterious domain, is a vast and mysterious domain that surrounds us. It is a place where life thrives, where ecosystems are formed",
+      "nodes": [
+        {
+          "id": "laptop",
+          "device": "CPU",
+          "limit": 2048,
+          "loaded": "local/laptop",
+          "sha": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+          "model": "qwen2.5-0.5b-instruct-q4_k_m",
+          "context": 2048,
+          "rss": 573,
+          "graphs": 0,
+          "activations": 0,
+          "rtt": 0
+        }
+      ],
+      "busy": false,
+      "plan": {
+        "chosen": {
+          "key": "local/laptop",
+          "mode": "local",
+          "participants": [
+            "laptop"
+          ],
+          "rejected": [],
+          "warm": false,
+          "seconds": 0.978,
+          "load": 0.45,
+          "prefill_s_token": 0.0025,
+          "decode_s_token": 0.014,
+          "network": 0,
+          "measured": []
+        },
+        "candidates": [
+          {
+            "key": "local/laptop",
+            "mode": "local",
+            "participants": [
+              "laptop"
+            ],
+            "rejected": [],
+            "warm": false,
+            "seconds": 0.978,
+            "load": 0.45,
+            "prefill_s_token": 0.0025,
+            "decode_s_token": 0.014,
+            "network": 0,
+            "measured": []
+          }
+        ],
+        "mode": "local",
+        "target": null,
+        "reason": "minimum predicted seconds among eligible matches"
+      },
+      "last": {
+        "key": "local/laptop",
+        "warm": false,
+        "load": 0.5746678999857977,
+        "ttft": 0.633127200009767,
+        "cache_n": 0,
+        "prompt_n": 39,
+        "prompt_ms": 57.027,
+        "prompt_per_token_ms": 1.4622307692307692,
+        "prompt_per_second": 683.8865800410332,
+        "predicted_n": 32,
+        "predicted_ms": 221.654,
+        "predicted_per_token_ms": 7.150129032258064,
+        "predicted_per_second": 139.85761592391745,
+        "total": 0.854791199992178
+      },
+      "measurements": {
+        "local/laptop": {
+          "load": 0.5746678999857977,
+          "decode": 0.007150129032258064,
+          "rtt": 0,
+          "prefill": 0.0014622307692307693
+        }
+      }
+    },
+    {
+      "label": "warm",
+      "mode": "local",
+      "ttft": 0.0697918999940157,
+      "elapsed": 0.28871439999784343,
+      "text": "The ocean, a vast and mysterious domain, is a vast and mysterious domain that surrounds us. It is a place where life thrives, where ecosystems are formed",
+      "nodes": [
+        {
+          "id": "laptop",
+          "device": "CPU",
+          "limit": 2048,
+          "loaded": "local/laptop",
+          "sha": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+          "model": "qwen2.5-0.5b-instruct-q4_k_m",
+          "context": 2048,
+          "rss": 573,
+          "graphs": 0,
+          "activations": 0,
+          "rtt": 0
+        }
+      ],
+      "busy": false,
+      "plan": {
+        "chosen": {
+          "key": "local/laptop",
+          "mode": "local",
+          "participants": [
+            "laptop"
+          ],
+          "rejected": [],
+          "warm": true,
+          "seconds": 0.2756,
+          "load": 0,
+          "prefill_s_token": 0.0014622307692307693,
+          "decode_s_token": 0.007150129032258064,
+          "network": 0,
+          "measured": [
+            "decode",
+            "load",
+            "prefill",
+            "rtt"
+          ]
+        },
+        "candidates": [
+          {
+            "key": "local/laptop",
+            "mode": "local",
+            "participants": [
+              "laptop"
+            ],
+            "rejected": [],
+            "warm": true,
+            "seconds": 0.2756,
+            "load": 0,
+            "prefill_s_token": 0.0014622307692307693,
+            "decode_s_token": 0.007150129032258064,
+            "network": 0,
+            "measured": [
+              "decode",
+              "load",
+              "prefill",
+              "rtt"
+            ]
+          }
+        ],
+        "mode": "local",
+        "target": null,
+        "reason": "minimum predicted seconds among eligible matches"
+      },
+      "last": {
+        "key": "local/laptop",
+        "warm": true,
+        "load": 0.0,
+        "ttft": 0.0693938999902457,
+        "cache_n": 0,
+        "prompt_n": 39,
+        "prompt_ms": 67.828,
+        "prompt_per_token_ms": 1.7391794871794872,
+        "prompt_per_second": 574.9837825086985,
+        "predicted_n": 32,
+        "predicted_ms": 218.957,
+        "predicted_per_token_ms": 7.063129032258065,
+        "predicted_per_second": 141.58031028923486,
+        "total": 0.2883729999884963
+      },
+      "measurements": {
+        "local/laptop": {
+          "load": 0.5746678999857977,
+          "decode": 0.007063129032258065,
+          "rtt": 0,
+          "prefill": 0.0017391794871794873
+        }
+      }
+    },
+    {
+      "label": "warm",
+      "mode": "local",
+      "ttft": 0.05761059999349527,
+      "elapsed": 0.276761399989482,
+      "text": "The ocean, a vast and mysterious domain, is a vast and mysterious domain that surrounds us. It is a place where life thrives, where ecosystems are formed",
+      "nodes": [
+        {
+          "id": "laptop",
+          "device": "CPU",
+          "limit": 2048,
+          "loaded": "local/laptop",
+          "sha": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+          "model": "qwen2.5-0.5b-instruct-q4_k_m",
+          "context": 2048,
+          "rss": 573,
+          "graphs": 0,
+          "activations": 0,
+          "rtt": 0
+        }
+      ],
+      "busy": false,
+      "plan": {
+        "chosen": {
+          "key": "local/laptop",
+          "mode": "local",
+          "participants": [
+            "laptop"
+          ],
+          "rejected": [],
+          "warm": true,
+          "seconds": 0.28167,
+          "load": 0,
+          "prefill_s_token": 0.0017391794871794873,
+          "decode_s_token": 0.007063129032258065,
+          "network": 0,
+          "measured": [
+            "decode",
+            "load",
+            "prefill",
+            "rtt"
+          ]
+        },
+        "candidates": [
+          {
+            "key": "local/laptop",
+            "mode": "local",
+            "participants": [
+              "laptop"
+            ],
+            "rejected": [],
+            "warm": true,
+            "seconds": 0.28167,
+            "load": 0,
+            "prefill_s_token": 0.0017391794871794873,
+            "decode_s_token": 0.007063129032258065,
+            "network": 0,
+            "measured": [
+              "decode",
+              "load",
+              "prefill",
+              "rtt"
+            ]
+          }
+        ],
+        "mode": "local",
+        "target": null,
+        "reason": "minimum predicted seconds among eligible matches"
+      },
+      "last": {
+        "key": "local/laptop",
+        "warm": true,
+        "load": 0.0,
+        "ttft": 0.05724580000969581,
+        "cache_n": 0,
+        "prompt_n": 39,
+        "prompt_ms": 55.814,
+        "prompt_per_token_ms": 1.431128205128205,
+        "prompt_per_second": 698.7494177088187,
+        "predicted_n": 32,
+        "predicted_ms": 219.119,
+        "predicted_per_token_ms": 7.068354838709677,
+        "predicted_per_second": 141.4756365262711,
+        "total": 0.27642650000052527
+      },
+      "measurements": {
+        "local/laptop": {
+          "load": 0.5746678999857977,
+          "decode": 0.007068354838709677,
+          "rtt": 0,
+          "prefill": 0.001431128205128205
+        }
+      }
+    },
+    {
+      "label": "warm",
+      "mode": "local",
+      "ttft": 0.057107900007395074,
+      "elapsed": 0.2742101000039838,
+      "text": "The ocean, a vast and mysterious domain, is a vast and mysterious domain that surrounds us. It is a place where life thrives, where ecosystems are formed",
+      "nodes": [
+        {
+          "id": "laptop",
+          "device": "CPU",
+          "limit": 2048,
+          "loaded": "local/laptop",
+          "sha": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+          "model": "qwen2.5-0.5b-instruct-q4_k_m",
+          "context": 2048,
+          "rss": 573,
+          "graphs": 0,
+          "activations": 0,
+          "rtt": 0
+        }
+      ],
+      "busy": false,
+      "plan": {
+        "chosen": {
+          "key": "local/laptop",
+          "mode": "local",
+          "participants": [
+            "laptop"
+          ],
+          "rejected": [],
+          "warm": true,
+          "seconds": 0.27198,
+          "load": 0,
+          "prefill_s_token": 0.001431128205128205,
+          "decode_s_token": 0.007068354838709677,
+          "network": 0,
+          "measured": [
+            "decode",
+            "load",
+            "prefill",
+            "rtt"
+          ]
+        },
+        "candidates": [
+          {
+            "key": "local/laptop",
+            "mode": "local",
+            "participants": [
+              "laptop"
+            ],
+            "rejected": [],
+            "warm": true,
+            "seconds": 0.27198,
+            "load": 0,
+            "prefill_s_token": 0.001431128205128205,
+            "decode_s_token": 0.007068354838709677,
+            "network": 0,
+            "measured": [
+              "decode",
+              "load",
+              "prefill",
+              "rtt"
+            ]
+          }
+        ],
+        "mode": "local",
+        "target": null,
+        "reason": "minimum predicted seconds among eligible matches"
+      },
+      "last": {
+        "key": "local/laptop",
+        "warm": true,
+        "load": 0.0,
+        "ttft": 0.056580100004794076,
+        "cache_n": 0,
+        "prompt_n": 39,
+        "prompt_ms": 55.067,
+        "prompt_per_token_ms": 1.411974358974359,
+        "prompt_per_second": 708.228158425191,
+        "predicted_n": 32,
+        "predicted_ms": 217.253,
+        "predicted_per_token_ms": 7.0081612903225805,
+        "predicted_per_second": 142.69077987415594,
+        "total": 0.2738592000096105
+      },
+      "measurements": {
+        "local/laptop": {
+          "load": 0.5746678999857977,
+          "decode": 0.007008161290322581,
+          "rtt": 0,
+          "prefill": 0.001411974358974359
+        }
+      }
+    },
+    {
+      "label": "scenario",
+      "mode": "auto",
+      "ttft": 0.05032710000523366,
+      "elapsed": 0.2712690000189468,
+      "text": "The ocean, a vast and mysterious domain, is a vast and mysterious domain that surrounds us. It is a place where life thrives, where ecosystems are formed",
+      "nodes": [
+        {
+          "id": "laptop",
+          "device": "CPU",
+          "limit": 2048,
+          "loaded": "local/laptop",
+          "sha": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+          "model": "qwen2.5-0.5b-instruct-q4_k_m",
+          "context": 2048,
+          "rss": 573,
+          "graphs": 0,
+          "activations": 0,
+          "rtt": 0
+        }
+      ],
+      "busy": false,
+      "plan": {
+        "chosen": {
+          "key": "local/laptop",
+          "mode": "local",
+          "participants": [
+            "laptop"
+          ],
+          "rejected": [],
+          "warm": true,
+          "seconds": 0.26944,
+          "load": 0,
+          "prefill_s_token": 0.001411974358974359,
+          "decode_s_token": 0.007008161290322581,
+          "network": 0,
+          "measured": [
+            "decode",
+            "load",
+            "prefill",
+            "rtt"
+          ]
+        },
+        "candidates": [
+          {
+            "key": "local/laptop",
+            "mode": "local",
+            "participants": [
+              "laptop"
+            ],
+            "rejected": [],
+            "warm": true,
+            "seconds": 0.26944,
+            "load": 0,
+            "prefill_s_token": 0.001411974358974359,
+            "decode_s_token": 0.007008161290322581,
+            "network": 0,
+            "measured": [
+              "decode",
+              "load",
+              "prefill",
+              "rtt"
+            ]
+          }
+        ],
+        "mode": "auto",
+        "target": null,
+        "reason": "minimum predicted seconds among eligible matches"
+      },
+      "last": {
+        "key": "local/laptop",
+        "warm": true,
+        "load": 0.0,
+        "ttft": 0.04994230001466349,
+        "cache_n": 0,
+        "prompt_n": 39,
+        "prompt_ms": 48.487,
+        "prompt_per_token_ms": 1.2432564102564103,
+        "prompt_per_second": 804.3393074432322,
+        "predicted_n": 32,
+        "predicted_ms": 221.003,
+        "predicted_per_token_ms": 7.1291290322580645,
+        "predicted_per_second": 140.26958910060046,
+        "total": 0.27092340000672266
+      },
+      "measurements": {
+        "local/laptop": {
+          "load": 0.5746678999857977,
+          "decode": 0.007129129032258065,
+          "rtt": 0,
+          "prefill": 0.0012432564102564103
+        }
+      }
+    },
+    {
+      "label": "cold",
+      "mode": "remote",
+      "ttft": 1.4861601000011433,
+      "elapsed": 1.5554970999946818,
+      "text": "The ocean is a vast and mysterious place, a vast and mysterious place where life has evolved to thrive. It is a place of immense energy and power, a",
+      "nodes": [
+        {
+          "id": "laptop",
+          "device": "CPU",
+          "limit": 2048,
+          "loaded": "local/laptop",
+          "sha": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+          "model": "qwen2.5-0.5b-instruct-q4_k_m",
+          "context": 2048,
+          "rss": 573,
+          "graphs": 0,
+          "activations": 0,
+          "rtt": 0
+        },
+        {
+          "id": "desktop",
+          "device": "Vulkan0",
+          "limit": 2048,
+          "loaded": "remote/desktop",
+          "sha": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+          "model": "qwen2.5-0.5b-instruct-q4_k_m",
+          "context": 2048,
+          "rss": 717,
+          "graphs": 0,
+          "activations": 0,
+          "rtt": 0.00036269999691285193,
+          "mib_s": 500,
+          "probe_s": 0.1689771999954246
+        }
+      ],
+      "busy": false,
+      "plan": {
+        "chosen": {
+          "key": "remote/desktop",
+          "mode": "remote",
+          "participants": [
+            "desktop"
+          ],
+          "rejected": [],
+          "warm": false,
+          "seconds": 1.15082,
+          "load": 0.8,
+          "prefill_s_token": 0.0006,
+          "decode_s_token": 0.005,
+          "network": 0.1716191000014078,
+          "measured": []
+        },
+        "candidates": [
+          {
+            "key": "local/laptop",
+            "mode": "local",
+            "participants": [
+              "laptop"
+            ],
+            "rejected": [],
+            "warm": true,
+            "seconds": 0.26792,
+            "load": 0,
+            "prefill_s_token": 0.0012432564102564103,
+            "decode_s_token": 0.007129129032258065,
+            "network": 0,
+            "measured": [
+              "decode",
+              "load",
+              "prefill",
+              "rtt"
+            ]
+          },
+          {
+            "key": "remote/desktop",
+            "mode": "remote",
+            "participants": [
+              "desktop"
+            ],
+            "rejected": [],
+            "warm": false,
+            "seconds": 1.15082,
+            "load": 0.8,
+            "prefill_s_token": 0.0006,
+            "decode_s_token": 0.005,
+            "network": 0.1716191000014078,
+            "measured": []
+          },
+          {
+            "key": "partitioned/desktop",
+            "mode": "partitioned",
+            "participants": [
+              "laptop",
+              "desktop"
+            ],
+            "rejected": [],
+            "warm": false,
+            "seconds": 2.77059,
+            "load": 1.5,
+            "prefill_s_token": 0.002,
+            "decode_s_token": 0.01731860000369139,
+            "network": 0.6523915000038687,
+            "measured": []
+          }
+        ],
+        "mode": "remote",
+        "target": null,
+        "reason": "minimum predicted seconds among eligible matches"
+      },
+      "last": {
+        "key": "remote/desktop",
+        "warm": false,
+        "load": 1.0917144999839365,
+        "ttft": 1.485762900003465,
+        "cache_n": 0,
+        "prompt_n": 39,
+        "prompt_ms": 41.585,
+        "prompt_per_token_ms": 1.0662820512820512,
+        "prompt_per_second": 937.8381627990861,
+        "predicted_n": 32,
+        "predicted_ms": 69.295,
+        "predicted_per_token_ms": 2.2353225806451613,
+        "predicted_per_second": 447.36272458330325,
+        "total": 1.5550815000024159
+      },
+      "measurements": {
+        "local/laptop": {
+          "load": 0.5746678999857977,
+          "decode": 0.007129129032258065,
+          "rtt": 0,
+          "prefill": 0.0012432564102564103
+        },
+        "remote/desktop": {
+          "load": 1.0917144999839365,
+          "decode": 0.0022353225806451614,
+          "rtt": 0.0003862000012304634,
+          "prefill": 0.0010662820512820513
+        }
+      }
+    },
+    {
+      "label": "warm",
+      "mode": "remote",
+      "ttft": 0.3251045999932103,
+      "elapsed": 0.39666480000596493,
+      "text": "The ocean is a vast and mysterious place, a vast and mysterious place where life has evolved to thrive. It is a place of immense energy and power, a",
+      "nodes": [
+        {
+          "id": "laptop",
+          "device": "CPU",
+          "limit": 2048,
+          "loaded": "local/laptop",
+          "sha": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+          "model": "qwen2.5-0.5b-instruct-q4_k_m",
+          "context": 2048,
+          "rss": 573,
+          "graphs": 0,
+          "activations": 0,
+          "rtt": 0
+        },
+        {
+          "id": "desktop",
+          "device": "Vulkan0",
+          "limit": 2048,
+          "loaded": "remote/desktop",
+          "sha": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+          "model": "qwen2.5-0.5b-instruct-q4_k_m",
+          "context": 2048,
+          "rss": 717,
+          "graphs": 0,
+          "activations": 0,
+          "rtt": 0.0003491000097710639,
+          "mib_s": 500,
+          "probe_s": 0.18902910000178963
+        }
+      ],
+      "busy": false,
+      "plan": {
+        "chosen": {
+          "key": "remote/desktop",
+          "mode": "remote",
+          "participants": [
+            "desktop"
+          ],
+          "rejected": [],
+          "warm": true,
+          "seconds": 0.26259,
+          "load": 0,
+          "prefill_s_token": 0.0010662820512820513,
+          "decode_s_token": 0.0022353225806451614,
+          "network": 0.1569344000017736,
+          "measured": [
+            "decode",
+            "load",
+            "prefill",
+            "rtt"
+          ]
+        },
+        "candidates": [
+          {
+            "key": "local/laptop",
+            "mode": "local",
+            "participants": [
+              "laptop"
+            ],
+            "rejected": [],
+            "warm": true,
+            "seconds": 0.26792,
+            "load": 0,
+            "prefill_s_token": 0.0012432564102564103,
+            "decode_s_token": 0.007129129032258065,
+            "network": 0,
+            "measured": [
+              "decode",
+              "load",
+              "prefill",
+              "rtt"
+            ]
+          },
+          {
+            "key": "remote/desktop",
+            "mode": "remote",
+            "participants": [
+              "desktop"
+            ],
+            "rejected": [],
+            "warm": true,
+            "seconds": 0.26259,
+            "load": 0,
+            "prefill_s_token": 0.0010662820512820513,
+            "decode_s_token": 0.0022353225806451614,
+            "network": 0.1569344000017736,
+            "measured": [
+              "decode",
+              "load",
+              "prefill",
+              "rtt"
+            ]
+          },
+          {
+            "key": "partitioned/desktop",
+            "mode": "partitioned",
+            "participants": [
+              "laptop",
+              "desktop"
+            ],
+            "rejected": [],
+            "warm": false,
+            "seconds": 2.75104,
+            "load": 1.5,
+            "prefill_s_token": 0.002,
+            "decode_s_token": 0.017169800005704165,
+            "network": 0.6376076000055764,
+            "measured": []
+          }
+        ],
+        "mode": "remote",
+        "target": null,
+        "reason": "minimum predicted seconds among eligible matches"
+      },
+      "last": {
+        "key": "remote/desktop",
+        "warm": true,
+        "load": 0.0,
+        "ttft": 0.32476029999088496,
+        "cache_n": 0,
+        "prompt_n": 39,
+        "prompt_ms": 7.314,
+        "prompt_per_token_ms": 0.18753846153846154,
+        "prompt_per_second": 5332.2395406070555,
+        "predicted_n": 32,
+        "predicted_ms": 71.509,
+        "predicted_per_token_ms": 2.306741935483871,
+        "predicted_per_second": 433.5118656392902,
+        "total": 0.3963157999969553
+      },
+      "measurements": {
+        "local/laptop": {
+          "load": 0.5746678999857977,
+          "decode": 0.007129129032258065,
+          "rtt": 0,
+          "prefill": 0.0012432564102564103
+        },
+        "remote/desktop": {
+          "load": 1.0917144999839365,
+          "decode": 0.002306741935483871,
+          "rtt": 0.00033660000190138817,
+          "prefill": 0.00018753846153846153
+        }
+      }
+    },
+    {
+      "label": "warm",
+      "mode": "remote",
+      "ttft": 0.3271842999965884,
+      "elapsed": 0.399107000004733,
+      "text": "The ocean is a vast and mysterious place, a vast and mysterious place where life has evolved to thrive. It is a place of immense energy and power, a",
+      "nodes": [
+        {
+          "id": "laptop",
+          "device": "CPU",
+          "limit": 2048,
+          "loaded": "local/laptop",
+          "sha": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+          "model": "qwen2.5-0.5b-instruct-q4_k_m",
+          "context": 2048,
+          "rss": 573,
+          "graphs": 0,
+          "activations": 0,
+          "rtt": 0
+        },
+        {
+          "id": "desktop",
+          "device": "Vulkan0",
+          "limit": 2048,
+          "loaded": "remote/desktop",
+          "sha": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+          "model": "qwen2.5-0.5b-instruct-q4_k_m",
+          "context": 2048,
+          "rss": 717,
+          "graphs": 0,
+          "activations": 0,
+          "rtt": 0.00033799998345784843,
+          "mib_s": 500,
+          "probe_s": 0.15867200001957826
+        }
+      ],
+      "busy": false,
+      "plan": {
+        "chosen": {
+          "key": "remote/desktop",
+          "mode": "remote",
+          "participants": [
+            "desktop"
+          ],
+          "rejected": [],
+          "warm": true,
+          "seconds": 0.24045,
+          "load": 0,
+          "prefill_s_token": 0.00018753846153846153,
+          "decode_s_token": 0.002306741935483871,
+          "network": 0.16062999999849126,
+          "measured": [
+            "decode",
+            "load",
+            "prefill",
+            "rtt"
+          ]
+        },
+        "candidates": [
+          {
+            "key": "local/laptop",
+            "mode": "local",
+            "participants": [
+              "laptop"
+            ],
+            "rejected": [],
+            "warm": true,
+            "seconds": 0.26792,
+            "load": 0,
+            "prefill_s_token": 0.0012432564102564103,
+            "decode_s_token": 0.007129129032258065,
+            "network": 0,
+            "measured": [
+              "decode",
+              "load",
+              "prefill",
+              "rtt"
+            ]
+          },
+          {
+            "key": "remote/desktop",
+            "mode": "remote",
+            "participants": [
+              "desktop"
+            ],
+            "rejected": [],
+            "warm": true,
+            "seconds": 0.24045,
+            "load": 0,
+            "prefill_s_token": 0.00018753846153846153,
+            "decode_s_token": 0.002306741935483871,
+            "network": 0.16062999999849126,
+            "measured": [
+              "decode",
+              "load",
+              "prefill",
+              "rtt"
+            ]
+          },
+          {
+            "key": "partitioned/desktop",
+            "mode": "partitioned",
+            "participants": [
+              "laptop",
+              "desktop"
+            ],
+            "rejected": [],
+            "warm": false,
+            "seconds": 2.75546,
+            "load": 1.5,
+            "prefill_s_token": 0.002,
+            "decode_s_token": 0.017192000000122935,
+            "network": 0.6413179999985732,
+            "measured": []
+          }
+        ],
+        "mode": "remote",
+        "target": null,
+        "reason": "minimum predicted seconds among eligible matches"
+      },
+      "last": {
+        "key": "remote/desktop",
+        "warm": true,
+        "load": 0.0,
+        "ttft": 0.3268134999962058,
+        "cache_n": 0,
+        "prompt_n": 39,
+        "prompt_ms": 7.283,
+        "prompt_per_token_ms": 0.18674358974358976,
+        "prompt_per_second": 5354.936152684332,
+        "predicted_n": 32,
+        "predicted_ms": 71.765,
+        "predicted_per_token_ms": 2.315,
+        "predicted_per_second": 431.9654427645788,
+        "total": 0.3987124999985099
+      },
+      "measurements": {
+        "local/laptop": {
+          "load": 0.5746678999857977,
+          "decode": 0.007129129032258065,
+          "rtt": 0,
+          "prefill": 0.0012432564102564103
+        },
+        "remote/desktop": {
+          "load": 1.0917144999839365,
+          "decode": 0.002315,
+          "rtt": 0.0003440000000409782,
+          "prefill": 0.00018674358974358975
+        }
+      }
+    },
+    {
+      "label": "warm",
+      "mode": "remote",
+      "ttft": 0.3393987000163179,
+      "elapsed": 0.4118935000151396,
+      "text": "The ocean is a vast and mysterious place, a vast and mysterious place where life has evolved to thrive. It is a place of immense energy and power, a",
+      "nodes": [
+        {
+          "id": "laptop",
+          "device": "CPU",
+          "limit": 2048,
+          "loaded": "local/laptop",
+          "sha": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+          "model": "qwen2.5-0.5b-instruct-q4_k_m",
+          "context": 2048,
+          "rss": 573,
+          "graphs": 0,
+          "activations": 0,
+          "rtt": 0
+        },
+        {
+          "id": "desktop",
+          "device": "Vulkan0",
+          "limit": 2048,
+          "loaded": "remote/desktop",
+          "sha": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+          "model": "qwen2.5-0.5b-instruct-q4_k_m",
+          "context": 2048,
+          "rss": 717,
+          "graphs": 0,
+          "activations": 0,
+          "rtt": 0.0003946000069845468,
+          "mib_s": 500,
+          "probe_s": 0.1578356999962125
+        }
+      ],
+      "busy": false,
+      "plan": {
+        "chosen": {
+          "key": "remote/desktop",
+          "mode": "remote",
+          "participants": [
+            "desktop"
+          ],
+          "rejected": [],
+          "warm": true,
+          "seconds": 0.23782,
+          "load": 0,
+          "prefill_s_token": 0.00018674358974358975,
+          "decode_s_token": 0.002315,
+          "network": 0.1577689000114333,
+          "measured": [
+            "decode",
+            "load",
+            "prefill",
+            "rtt"
+          ]
+        },
+        "candidates": [
+          {
+            "key": "local/laptop",
+            "mode": "local",
+            "participants": [
+              "laptop"
+            ],
+            "rejected": [],
+            "warm": true,
+            "seconds": 0.26792,
+            "load": 0,
+            "prefill_s_token": 0.0012432564102564103,
+            "decode_s_token": 0.007129129032258065,
+            "network": 0,
+            "measured": [
+              "decode",
+              "load",
+              "prefill",
+              "rtt"
+            ]
+          },
+          {
+            "key": "remote/desktop",
+            "mode": "remote",
+            "participants": [
+              "desktop"
+            ],
+            "rejected": [],
+            "warm": true,
+            "seconds": 0.23782,
+            "load": 0,
+            "prefill_s_token": 0.00018674358974358975,
+            "decode_s_token": 0.002315,
+            "network": 0.1577689000114333,
+            "measured": [
+              "decode",
+              "load",
+              "prefill",
+              "rtt"
+            ]
+          },
+          {
+            "key": "partitioned/desktop",
+            "mode": "partitioned",
+            "participants": [
+              "laptop",
+              "desktop"
+            ],
+            "rejected": [],
+            "warm": false,
+            "seconds": 2.74807,
+            "load": 1.5,
+            "prefill_s_token": 0.002,
+            "decode_s_token": 0.01705339999249205,
+            "network": 0.638364500006428,
+            "measured": []
+          }
+        ],
+        "mode": "remote",
+        "target": null,
+        "reason": "minimum predicted seconds among eligible matches"
+      },
+      "last": {
+        "key": "remote/desktop",
+        "warm": true,
+        "load": 0.0,
+        "ttft": 0.3390517999941949,
+        "cache_n": 0,
+        "prompt_n": 39,
+        "prompt_ms": 9.115,
+        "prompt_per_token_ms": 0.23371794871794874,
+        "prompt_per_second": 4278.661546900713,
+        "predicted_n": 32,
+        "predicted_ms": 72.5,
+        "predicted_per_token_ms": 2.338709677419355,
+        "predicted_per_second": 427.5862068965517,
+        "total": 0.4115485999791417
+      },
+      "measurements": {
+        "local/laptop": {
+          "load": 0.5746678999857977,
+          "decode": 0.007129129032258065,
+          "rtt": 0,
+          "prefill": 0.0012432564102564103
+        },
+        "remote/desktop": {
+          "load": 1.0917144999839365,
+          "decode": 0.002338709677419355,
+          "rtt": 0.00029779999749735,
+          "prefill": 0.00023371794871794875
+        }
+      }
+    },
+    {
+      "label": "scenario",
+      "mode": "auto",
+      "ttft": 0.34111450001364574,
+      "elapsed": 0.40971400000853464,
+      "text": "The ocean is a vast and mysterious place, a vast and mysterious place where life has evolved to thrive. It is a place of immense energy and power, a",
+      "nodes": [
+        {
+          "id": "laptop",
+          "device": "CPU",
+          "limit": 800,
+          "loaded": "local/laptop",
+          "sha": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+          "model": "qwen2.5-0.5b-instruct-q4_k_m",
+          "context": 2048,
+          "rss": 573,
+          "graphs": 0,
+          "activations": 0,
+          "rtt": 0
+        },
+        {
+          "id": "desktop",
+          "device": "Vulkan0",
+          "limit": 2048,
+          "loaded": "remote/desktop",
+          "sha": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+          "model": "qwen2.5-0.5b-instruct-q4_k_m",
+          "context": 2048,
+          "rss": 717,
+          "graphs": 0,
+          "activations": 0,
+          "rtt": 0.00033850001636892557,
+          "mib_s": 500,
+          "probe_s": 0.1583861999970395
+        }
+      ],
+      "busy": false,
+      "plan": {
+        "chosen": {
+          "key": "remote/desktop",
+          "mode": "remote",
+          "participants": [
+            "desktop"
+          ],
+          "rejected": [],
+          "warm": true,
+          "seconds": 0.24329,
+          "load": 0,
+          "prefill_s_token": 0.00023371794871794875,
+          "decode_s_token": 0.002338709677419355,
+          "network": 0.16097420000005513,
+          "measured": [
+            "decode",
+            "load",
+            "prefill",
+            "rtt"
+          ]
+        },
+        "candidates": [
+          {
+            "key": "local/laptop",
+            "mode": "local",
+            "participants": [
+              "laptop"
+            ],
+            "rejected": [
+              "laptop needs budget 1024 MiB"
+            ],
+            "warm": true
+          },
+          {
+            "key": "remote/desktop",
+            "mode": "remote",
+            "participants": [
+              "desktop"
+            ],
+            "rejected": [],
+            "warm": true,
+            "seconds": 0.24329,
+            "load": 0,
+            "prefill_s_token": 0.00023371794871794875,
+            "decode_s_token": 0.002338709677419355,
+            "network": 0.16097420000005513,
+            "measured": [
+              "decode",
+              "load",
+              "prefill",
+              "rtt"
+            ]
+          },
+          {
+            "key": "partitioned/desktop",
+            "mode": "partitioned",
+            "participants": [
+              "laptop",
+              "desktop"
+            ],
+            "rejected": [],
+            "warm": false,
+            "seconds": 2.75498,
+            "load": 1.5,
+            "prefill_s_token": 0.002,
+            "decode_s_token": 0.017166800070172177,
+            "network": 0.6416454000468366,
+            "measured": []
+          }
+        ],
+        "mode": "auto",
+        "target": null,
+        "reason": "minimum predicted seconds among eligible matches"
+      },
+      "last": {
+        "key": "remote/desktop",
+        "warm": true,
+        "load": 0.0,
+        "ttft": 0.3407481999893207,
+        "cache_n": 0,
+        "prompt_n": 39,
+        "prompt_ms": 7.206,
+        "prompt_per_token_ms": 0.18476923076923077,
+        "prompt_per_second": 5412.156536219816,
+        "predicted_n": 32,
+        "predicted_ms": 68.448,
+        "predicted_per_token_ms": 2.2079999999999997,
+        "predicted_per_second": 452.89855072463774,
+        "total": 0.40934220000053756
+      },
+      "measurements": {
+        "local/laptop": {
+          "load": 0.5746678999857977,
+          "decode": 0.007129129032258065,
+          "rtt": 0,
+          "prefill": 0.0012432564102564103
+        },
+        "remote/desktop": {
+          "load": 1.0917144999839365,
+          "decode": 0.002208,
+          "rtt": 0.00033560002339072526,
+          "prefill": 0.00018476923076923076
+        }
+      }
+    },
+    {
+      "label": "cold",
+      "mode": "partitioned",
+      "ttft": 2.2453319000196643,
+      "elapsed": 2.390265800000634,
+      "text": "The ocean is a vast and mysterious place, a vast and mysterious place where life has thrived for billions of years. It is a place where the ocean is",
+      "nodes": [
+        {
+          "id": "laptop",
+          "device": "CPU",
+          "limit": 800,
+          "loaded": "partitioned/desktop",
+          "sha": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+          "model": "qwen2.5-0.5b-instruct-q4_k_m",
+          "context": 2048,
+          "rss": 547,
+          "graphs": 0,
+          "activations": 0,
+          "rtt": 0
+        },
+        {
+          "id": "desktop",
+          "device": "Vulkan0",
+          "limit": 700,
+          "loaded": "partitioned/desktop",
+          "sha": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+          "model": "qwen2.5-0.5b-instruct-q4_k_m",
+          "context": 2048,
+          "rss": 135,
+          "graphs": 34,
+          "activations": 34,
+          "rtt": 0.0003080999886151403,
+          "mib_s": 500,
+          "probe_s": 0.1615223000117112
+        }
+      ],
+      "busy": false,
+      "plan": {
+        "chosen": {
+          "key": "partitioned/desktop",
+          "mode": "partitioned",
+          "participants": [
+            "laptop",
+            "desktop"
+          ],
+          "rejected": [],
+          "warm": false,
+          "seconds": 2.75696,
+          "load": 1.5,
+          "prefill_s_token": 0.002,
+          "decode_s_token": 0.017240600020941348,
+          "network": 0.6412626000132877,
+          "measured": []
+        },
+        "candidates": [
+          {
+            "key": "local/laptop",
+            "mode": "local",
+            "participants": [
+              "laptop"
+            ],
+            "rejected": [
+              "laptop needs budget 1024 MiB"
+            ],
+            "warm": true
+          },
+          {
+            "key": "remote/desktop",
+            "mode": "remote",
+            "participants": [
+              "desktop"
+            ],
+            "rejected": [
+              "desktop needs budget 1024 MiB"
+            ],
+            "warm": true
+          },
+          {
+            "key": "partitioned/desktop",
+            "mode": "partitioned",
+            "participants": [
+              "laptop",
+              "desktop"
+            ],
+            "rejected": [],
+            "warm": false,
+            "seconds": 2.75696,
+            "load": 1.5,
+            "prefill_s_token": 0.002,
+            "decode_s_token": 0.017240600020941348,
+            "network": 0.6412626000132877,
+            "measured": []
+          }
+        ],
+        "mode": "partitioned",
+        "target": null,
+        "reason": "minimum predicted seconds among eligible matches"
+      },
+      "last": {
+        "key": "partitioned/desktop",
+        "warm": false,
+        "load": 1.7164395999861881,
+        "ttft": 2.2449265999894124,
+        "cache_n": 0,
+        "prompt_n": 39,
+        "prompt_ms": 85.864,
+        "prompt_per_token_ms": 2.2016410256410257,
+        "prompt_per_second": 454.2066523805087,
+        "predicted_n": 32,
+        "predicted_ms": 144.945,
+        "predicted_per_token_ms": 4.675645161290323,
+        "predicted_per_second": 213.8742281555073,
+        "total": 2.3898656999808736
+      },
+      "measurements": {
+        "local/laptop": {
+          "load": 0.5746678999857977,
+          "decode": 0.007129129032258065,
+          "rtt": 0,
+          "prefill": 0.0012432564102564103
+        },
+        "remote/desktop": {
+          "load": 1.0917144999839365,
+          "decode": 0.002208,
+          "rtt": 0.00033560002339072526,
+          "prefill": 0.00018476923076923076
+        },
+        "partitioned/desktop": {
+          "load": 1.7164395999861881,
+          "decode": 0.004675645161290323,
+          "rtt": 0.00036020000698044896,
+          "prefill": 0.0022016410256410256
+        }
+      }
+    },
+    {
+      "label": "warm",
+      "mode": "partitioned",
+      "ttft": 0.37152339998283423,
+      "elapsed": 0.5157088999985717,
+      "text": "The ocean is a vast and mysterious place, a vast and mysterious place where life has thrived for billions of years. It is a place where the ocean is",
+      "nodes": [
+        {
+          "id": "laptop",
+          "device": "CPU",
+          "limit": 800,
+          "loaded": "partitioned/desktop",
+          "sha": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+          "model": "qwen2.5-0.5b-instruct-q4_k_m",
+          "context": 2048,
+          "rss": 548,
+          "graphs": 0,
+          "activations": 0,
+          "rtt": 0
+        },
+        {
+          "id": "desktop",
+          "device": "Vulkan0",
+          "limit": 700,
+          "loaded": "partitioned/desktop",
+          "sha": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+          "model": "qwen2.5-0.5b-instruct-q4_k_m",
+          "context": 2048,
+          "rss": 136,
+          "graphs": 66,
+          "activations": 66,
+          "rtt": 0.00029659998835995793,
+          "mib_s": 500,
+          "probe_s": 0.18048870001803152
+        }
+      ],
+      "busy": false,
+      "plan": {
+        "chosen": {
+          "key": "partitioned/desktop",
+          "mode": "partitioned",
+          "participants": [
+            "laptop",
+            "desktop"
+          ],
+          "rejected": [],
+          "warm": true,
+          "seconds": 0.3805,
+          "load": 0,
+          "prefill_s_token": 0.0022016410256410256,
+          "decode_s_token": 0.004656445102403542,
+          "network": 0.16104129995801486,
+          "measured": [
+            "decode",
+            "load",
+            "prefill",
+            "rtt"
+          ]
+        },
+        "candidates": [
+          {
+            "key": "local/laptop",
+            "mode": "local",
+            "participants": [
+              "laptop"
+            ],
+            "rejected": [
+              "laptop needs budget 1024 MiB"
+            ],
+            "warm": false
+          },
+          {
+            "key": "remote/desktop",
+            "mode": "remote",
+            "participants": [
+              "desktop"
+            ],
+            "rejected": [
+              "desktop needs budget 1024 MiB"
+            ],
+            "warm": false
+          },
+          {
+            "key": "partitioned/desktop",
+            "mode": "partitioned",
+            "participants": [
+              "laptop",
+              "desktop"
+            ],
+            "rejected": [],
+            "warm": true,
+            "seconds": 0.3805,
+            "load": 0,
+            "prefill_s_token": 0.0022016410256410256,
+            "decode_s_token": 0.004656445102403542,
+            "network": 0.16104129995801486,
+            "measured": [
+              "decode",
+              "load",
+              "prefill",
+              "rtt"
+            ]
+          }
+        ],
+        "mode": "partitioned",
+        "target": null,
+        "reason": "minimum predicted seconds among eligible matches"
+      },
+      "last": {
+        "key": "partitioned/desktop",
+        "warm": true,
+        "load": 0.0,
+        "ttft": 0.37112060000072233,
+        "cache_n": 0,
+        "prompt_n": 39,
+        "prompt_ms": 48.333,
+        "prompt_per_token_ms": 1.2393076923076922,
+        "prompt_per_second": 806.9021165663212,
+        "predicted_n": 32,
+        "predicted_ms": 144.19,
+        "predicted_per_token_ms": 4.651290322580645,
+        "predicted_per_second": 214.99410500034676,
+        "total": 0.5153158000030089
+      },
+      "measurements": {
+        "local/laptop": {
+          "load": 0.5746678999857977,
+          "decode": 0.007129129032258065,
+          "rtt": 0,
+          "prefill": 0.0012432564102564103
+        },
+        "remote/desktop": {
+          "load": 1.0917144999839365,
+          "decode": 0.002208,
+          "rtt": 0.00033560002339072526,
+          "prefill": 0.00018476923076923076
+        },
+        "partitioned/desktop": {
+          "load": 1.7164395999861881,
+          "decode": 0.004651290322580645,
+          "rtt": 0.00035379998735152185,
+          "prefill": 0.0012393076923076921
+        }
+      }
+    },
+    {
+      "label": "warm",
+      "mode": "partitioned",
+      "ttft": 0.37274299998534843,
+      "elapsed": 0.5162827000021935,
+      "text": "The ocean is a vast and mysterious place, a vast and mysterious place where life has thrived for billions of years. It is a place where the ocean is",
+      "nodes": [
+        {
+          "id": "laptop",
+          "device": "CPU",
+          "limit": 800,
+          "loaded": "partitioned/desktop",
+          "sha": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+          "model": "qwen2.5-0.5b-instruct-q4_k_m",
+          "context": 2048,
+          "rss": 548,
+          "graphs": 0,
+          "activations": 0,
+          "rtt": 0
+        },
+        {
+          "id": "desktop",
+          "device": "Vulkan0",
+          "limit": 700,
+          "loaded": "partitioned/desktop",
+          "sha": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+          "model": "qwen2.5-0.5b-instruct-q4_k_m",
+          "context": 2048,
+          "rss": 137,
+          "graphs": 98,
+          "activations": 98,
+          "rtt": 0.000302100001135841,
+          "mib_s": 500,
+          "probe_s": 0.16259679998620413
+        }
+      ],
+      "busy": false,
+      "plan": {
+        "chosen": {
+          "key": "partitioned/desktop",
+          "mode": "partitioned",
+          "participants": [
+            "laptop",
+            "desktop"
+          ],
+          "rejected": [],
+          "warm": true,
+          "seconds": 0.35241,
+          "load": 0,
+          "prefill_s_token": 0.0012393076923076921,
+          "decode_s_token": 0.004604190313183973,
+          "network": 0.16541879996657372,
+          "measured": [
+            "decode",
+            "load",
+            "prefill",
+            "rtt"
+          ]
+        },
+        "candidates": [
+          {
+            "key": "local/laptop",
+            "mode": "local",
+            "participants": [
+              "laptop"
+            ],
+            "rejected": [
+              "laptop needs budget 1024 MiB"
+            ],
+            "warm": false
+          },
+          {
+            "key": "remote/desktop",
+            "mode": "remote",
+            "participants": [
+              "desktop"
+            ],
+            "rejected": [
+              "desktop needs budget 1024 MiB"
+            ],
+            "warm": false
+          },
+          {
+            "key": "partitioned/desktop",
+            "mode": "partitioned",
+            "participants": [
+              "laptop",
+              "desktop"
+            ],
+            "rejected": [],
+            "warm": true,
+            "seconds": 0.35241,
+            "load": 0,
+            "prefill_s_token": 0.0012393076923076921,
+            "decode_s_token": 0.004604190313183973,
+            "network": 0.16541879996657372,
+            "measured": [
+              "decode",
+              "load",
+              "prefill",
+              "rtt"
+            ]
+          }
+        ],
+        "mode": "partitioned",
+        "target": null,
+        "reason": "minimum predicted seconds among eligible matches"
+      },
+      "last": {
+        "key": "partitioned/desktop",
+        "warm": true,
+        "load": 0.0,
+        "ttft": 0.37237150000873953,
+        "cache_n": 0,
+        "prompt_n": 39,
+        "prompt_ms": 47.369,
+        "prompt_per_token_ms": 1.2145897435897435,
+        "prompt_per_second": 823.3232704933606,
+        "predicted_n": 32,
+        "predicted_ms": 143.516,
+        "predicted_per_token_ms": 4.629548387096774,
+        "predicted_per_second": 216.00379051813042,
+        "total": 0.515911700000288
+      },
+      "measurements": {
+        "local/laptop": {
+          "load": 0.5746678999857977,
+          "decode": 0.007129129032258065,
+          "rtt": 0,
+          "prefill": 0.0012432564102564103
+        },
+        "remote/desktop": {
+          "load": 1.0917144999839365,
+          "decode": 0.002208,
+          "rtt": 0.00033560002339072526,
+          "prefill": 0.00018476923076923076
+        },
+        "partitioned/desktop": {
+          "load": 1.7164395999861881,
+          "decode": 0.004629548387096774,
+          "rtt": 0.00033809998421929777,
+          "prefill": 0.0012145897435897435
+        }
+      }
+    },
+    {
+      "label": "warm",
+      "mode": "partitioned",
+      "ttft": 0.38512960000662133,
+      "elapsed": 0.5237578999949619,
+      "text": "The ocean is a vast and mysterious place, a vast and mysterious place where life has thrived for billions of years. It is a place where the ocean is",
+      "nodes": [
+        {
+          "id": "laptop",
+          "device": "CPU",
+          "limit": 800,
+          "loaded": "partitioned/desktop",
+          "sha": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+          "model": "qwen2.5-0.5b-instruct-q4_k_m",
+          "context": 2048,
+          "rss": 548,
+          "graphs": 0,
+          "activations": 0,
+          "rtt": 0
+        },
+        {
+          "id": "desktop",
+          "device": "Vulkan0",
+          "limit": 700,
+          "loaded": "partitioned/desktop",
+          "sha": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+          "model": "qwen2.5-0.5b-instruct-q4_k_m",
+          "context": 2048,
+          "rss": 138,
+          "graphs": 130,
+          "activations": 130,
+          "rtt": 0.0003513999981805682,
+          "mib_s": 500,
+          "probe_s": 0.1684825000120327
+        }
+      ],
+      "busy": false,
+      "plan": {
+        "chosen": {
+          "key": "partitioned/desktop",
+          "mode": "partitioned",
+          "participants": [
+            "laptop",
+            "desktop"
+          ],
+          "rejected": [],
+          "warm": true,
+          "seconds": 0.34486,
+          "load": 0,
+          "prefill_s_token": 0.0012145897435897435,
+          "decode_s_token": 0.004602848445724275,
+          "network": 0.15869710000697523,
+          "measured": [
+            "decode",
+            "load",
+            "prefill",
+            "rtt"
+          ]
+        },
+        "candidates": [
+          {
+            "key": "local/laptop",
+            "mode": "local",
+            "participants": [
+              "laptop"
+            ],
+            "rejected": [
+              "laptop needs budget 1024 MiB"
+            ],
+            "warm": false
+          },
+          {
+            "key": "remote/desktop",
+            "mode": "remote",
+            "participants": [
+              "desktop"
+            ],
+            "rejected": [
+              "desktop needs budget 1024 MiB"
+            ],
+            "warm": false
+          },
+          {
+            "key": "partitioned/desktop",
+            "mode": "partitioned",
+            "participants": [
+              "laptop",
+              "desktop"
+            ],
+            "rejected": [],
+            "warm": true,
+            "seconds": 0.34486,
+            "load": 0,
+            "prefill_s_token": 0.0012145897435897435,
+            "decode_s_token": 0.004602848445724275,
+            "network": 0.15869710000697523,
+            "measured": [
+              "decode",
+              "load",
+              "prefill",
+              "rtt"
+            ]
+          }
+        ],
+        "mode": "partitioned",
+        "target": null,
+        "reason": "minimum predicted seconds among eligible matches"
+      },
+      "last": {
+        "key": "partitioned/desktop",
+        "warm": true,
+        "load": 0.0,
+        "ttft": 0.3847611999954097,
+        "cache_n": 0,
+        "prompt_n": 39,
+        "prompt_ms": 49.086,
+        "prompt_per_token_ms": 1.2586153846153845,
+        "prompt_per_second": 794.523896834128,
+        "predicted_n": 32,
+        "predicted_ms": 138.627,
+        "predicted_per_token_ms": 4.47183870967742,
+        "predicted_per_second": 223.62166100398912,
+        "total": 0.5233932000119239
+      },
+      "measurements": {
+        "local/laptop": {
+          "load": 0.5746678999857977,
+          "decode": 0.007129129032258065,
+          "rtt": 0,
+          "prefill": 0.0012432564102564103
+        },
+        "remote/desktop": {
+          "load": 1.0917144999839365,
+          "decode": 0.002208,
+          "rtt": 0.00033560002339072526,
+          "prefill": 0.00018476923076923076
+        },
+        "partitioned/desktop": {
+          "load": 1.7164395999861881,
+          "decode": 0.00447183870967742,
+          "rtt": 0.00032920000376179814,
+          "prefill": 0.0012586153846153845
+        }
+      }
+    },
+    {
+      "label": "scenario",
+      "mode": "auto",
+      "ttft": 0.3631452999834437,
+      "elapsed": 0.5045609999797307,
+      "text": "The ocean is a vast and mysterious place, a vast and mysterious place where life has thrived for billions of years. It is a place where the ocean is",
+      "nodes": [
+        {
+          "id": "laptop",
+          "device": "CPU",
+          "limit": 800,
+          "loaded": "partitioned/desktop",
+          "sha": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+          "model": "qwen2.5-0.5b-instruct-q4_k_m",
+          "context": 2048,
+          "rss": 548,
+          "graphs": 0,
+          "activations": 0,
+          "rtt": 0
+        },
+        {
+          "id": "desktop",
+          "device": "Vulkan0",
+          "limit": 700,
+          "loaded": "partitioned/desktop",
+          "sha": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+          "model": "qwen2.5-0.5b-instruct-q4_k_m",
+          "context": 2048,
+          "rss": 138,
+          "graphs": 162,
+          "activations": 162,
+          "rtt": 0.00029739999445155263,
+          "mib_s": 500,
+          "probe_s": 0.17840810000780039
+        }
+      ],
+      "busy": false,
+      "plan": {
+        "chosen": {
+          "key": "partitioned/desktop",
+          "mode": "partitioned",
+          "participants": [
+            "laptop",
+            "desktop"
+          ],
+          "rejected": [],
+          "warm": true,
+          "seconds": 0.34107,
+          "load": 0,
+          "prefill_s_token": 0.0012586153846153845,
+          "decode_s_token": 0.004427738635812736,
+          "network": 0.15910699995583855,
+          "measured": [
+            "decode",
+            "load",
+            "prefill",
+            "rtt"
+          ]
+        },
+        "candidates": [
+          {
+            "key": "local/laptop",
+            "mode": "local",
+            "participants": [
+              "laptop"
+            ],
+            "rejected": [
+              "laptop needs budget 1024 MiB"
+            ],
+            "warm": false
+          },
+          {
+            "key": "remote/desktop",
+            "mode": "remote",
+            "participants": [
+              "desktop"
+            ],
+            "rejected": [
+              "desktop needs budget 1024 MiB"
+            ],
+            "warm": false
+          },
+          {
+            "key": "partitioned/desktop",
+            "mode": "partitioned",
+            "participants": [
+              "laptop",
+              "desktop"
+            ],
+            "rejected": [],
+            "warm": true,
+            "seconds": 0.34107,
+            "load": 0,
+            "prefill_s_token": 0.0012586153846153845,
+            "decode_s_token": 0.004427738635812736,
+            "network": 0.15910699995583855,
+            "measured": [
+              "decode",
+              "load",
+              "prefill",
+              "rtt"
+            ]
+          }
+        ],
+        "mode": "auto",
+        "target": null,
+        "reason": "minimum predicted seconds among eligible matches"
+      },
+      "last": {
+        "key": "partitioned/desktop",
+        "warm": true,
+        "load": 0.0,
+        "ttft": 0.36276300001190975,
+        "cache_n": 0,
+        "prompt_n": 39,
+        "prompt_ms": 37.863,
+        "prompt_per_token_ms": 0.9708461538461538,
+        "prompt_per_second": 1030.029316219,
+        "predicted_n": 32,
+        "predicted_ms": 141.428,
+        "predicted_per_token_ms": 4.562193548387096,
+        "predicted_per_second": 219.19280481941342,
+        "total": 0.504197700007353
+      },
+      "measurements": {
+        "local/laptop": {
+          "load": 0.5746678999857977,
+          "decode": 0.007129129032258065,
+          "rtt": 0,
+          "prefill": 0.0012432564102564103
+        },
+        "remote/desktop": {
+          "load": 1.0917144999839365,
+          "decode": 0.002208,
+          "rtt": 0.00033560002339072526,
+          "prefill": 0.00018476923076923076
+        },
+        "partitioned/desktop": {
+          "load": 1.7164395999861881,
+          "decode": 0.004562193548387096,
+          "rtt": 0.000314499979140237,
+          "prefill": 0.0009708461538461538
+        }
+      }
+    },
+    {
+      "label": "unconstrained",
+      "mode": "auto",
+      "ttft": 0.3632461999950465,
+      "elapsed": 0.5082310999860056,
+      "text": "The ocean is a vast and mysterious place, a vast and mysterious place where life has thrived for billions of years. It is a place where the ocean is",
+      "nodes": [
+        {
+          "id": "laptop",
+          "device": "CPU",
+          "limit": 2048,
+          "loaded": "partitioned/desktop",
+          "sha": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+          "model": "qwen2.5-0.5b-instruct-q4_k_m",
+          "context": 2048,
+          "rss": 548,
+          "graphs": 0,
+          "activations": 0,
+          "rtt": 0
+        },
+        {
+          "id": "desktop",
+          "device": "Vulkan0",
+          "limit": 2048,
+          "loaded": "partitioned/desktop",
+          "sha": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+          "model": "qwen2.5-0.5b-instruct-q4_k_m",
+          "context": 2048,
+          "rss": 139,
+          "graphs": 194,
+          "activations": 194,
+          "rtt": 0.0003066000062972307,
+          "mib_s": 500,
+          "probe_s": 0.18834549997700378
+        }
+      ],
+      "busy": false,
+      "plan": {
+        "chosen": {
+          "key": "partitioned/desktop",
+          "mode": "partitioned",
+          "participants": [
+            "laptop",
+            "desktop"
+          ],
+          "rejected": [],
+          "warm": true,
+          "seconds": 0.3382,
+          "load": 0,
+          "prefill_s_token": 0.0009708461538461538,
+          "decode_s_token": 0.004620093640020297,
+          "network": 0.15929460001643747,
+          "measured": [
+            "decode",
+            "load",
+            "prefill",
+            "rtt"
+          ]
+        },
+        "candidates": [
+          {
+            "key": "local/laptop",
+            "mode": "local",
+            "participants": [
+              "laptop"
+            ],
+            "rejected": [],
+            "warm": false,
+            "seconds": 0.84258,
+            "load": 0.5746678999857977,
+            "prefill_s_token": 0.0012432564102564103,
+            "decode_s_token": 0.007129129032258065,
+            "network": 0,
+            "measured": [
+              "decode",
+              "load",
+              "prefill",
+              "rtt"
+            ]
+          },
+          {
+            "key": "remote/desktop",
+            "mode": "remote",
+            "participants": [
+              "desktop"
+            ],
+            "rejected": [],
+            "warm": false,
+            "seconds": 1.32691,
+            "load": 1.0917144999839365,
+            "prefill_s_token": 0.00018476923076923076,
+            "decode_s_token": 0.002208,
+            "network": 0.1586269999970682,
+            "measured": [
+              "decode",
+              "load",
+              "prefill",
+              "rtt"
+            ]
+          },
+          {
+            "key": "partitioned/desktop",
+            "mode": "partitioned",
+            "participants": [
+              "laptop",
+              "desktop"
+            ],
+            "rejected": [],
+            "warm": true,
+            "seconds": 0.3382,
+            "load": 0,
+            "prefill_s_token": 0.0009708461538461538,
+            "decode_s_token": 0.004620093640020297,
+            "network": 0.15929460001643747,
+            "measured": [
+              "decode",
+              "load",
+              "prefill",
+              "rtt"
+            ]
+          }
+        ],
+        "mode": "auto",
+        "target": null,
+        "reason": "minimum predicted seconds among eligible matches"
+      },
+      "last": {
+        "key": "partitioned/desktop",
+        "warm": true,
+        "load": 0.0,
+        "ttft": 0.36284830002114177,
+        "cache_n": 0,
+        "prompt_n": 39,
+        "prompt_ms": 38.88,
+        "prompt_per_token_ms": 0.996923076923077,
+        "prompt_per_second": 1003.0864197530864,
+        "predicted_n": 32,
+        "predicted_ms": 145.002,
+        "predicted_per_token_ms": 4.677483870967742,
+        "predicted_per_second": 213.79015461855698,
+        "total": 0.5078492000175174
+      },
+      "measurements": {
+        "local/laptop": {
+          "load": 0.5746678999857977,
+          "decode": 0.007129129032258065,
+          "rtt": 0,
+          "prefill": 0.0012432564102564103
+        },
+        "remote/desktop": {
+          "load": 1.0917144999839365,
+          "decode": 0.002208,
+          "rtt": 0.00033560002339072526,
+          "prefill": 0.00018476923076923076
+        },
+        "partitioned/desktop": {
+          "load": 1.7164395999861881,
+          "decode": 0.004677483870967742,
+          "rtt": 0.0003338000096846372,
+          "prefill": 0.000996923076923077
+        }
+      }
+    },
+    {
+      "label": "peer down",
+      "mode": "auto",
+      "ttft": 1.4588717999868095,
+      "elapsed": 1.6828887999872677,
+      "text": "The ocean, a vast and mysterious domain, is a vast and mysterious domain that surrounds us. It is a place where life thrives, where ecosystems are formed",
+      "nodes": [
+        {
+          "id": "laptop",
+          "device": "CPU",
+          "limit": 2048,
+          "loaded": "local/laptop",
+          "sha": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+          "model": "qwen2.5-0.5b-instruct-q4_k_m",
+          "context": 2048,
+          "rss": 573,
+          "graphs": 0,
+          "activations": 0,
+          "rtt": 0
+        },
+        {
+          "id": "desktop",
+          "error": "Connection timeout to host http://127.0.0.1:28740/status"
+        }
+      ],
+      "busy": false,
+      "plan": {
+        "chosen": {
+          "key": "local/laptop",
+          "mode": "local",
+          "participants": [
+            "laptop"
+          ],
+          "rejected": [],
+          "warm": false,
+          "seconds": 0.84258,
+          "load": 0.5746678999857977,
+          "prefill_s_token": 0.0012432564102564103,
+          "decode_s_token": 0.007129129032258065,
+          "network": 0,
+          "measured": [
+            "decode",
+            "load",
+            "prefill",
+            "rtt"
+          ]
+        },
+        "candidates": [
+          {
+            "key": "local/laptop",
+            "mode": "local",
+            "participants": [
+              "laptop"
+            ],
+            "rejected": [],
+            "warm": false,
+            "seconds": 0.84258,
+            "load": 0.5746678999857977,
+            "prefill_s_token": 0.0012432564102564103,
+            "decode_s_token": 0.007129129032258065,
+            "network": 0,
+            "measured": [
+              "decode",
+              "load",
+              "prefill",
+              "rtt"
+            ]
+          },
+          {
+            "key": "remote/desktop",
+            "mode": "remote",
+            "participants": [
+              "desktop"
+            ],
+            "rejected": [
+              "desktop: Connection timeout to host http://127.0.0.1:28740/status"
+            ],
+            "warm": false
+          },
+          {
+            "key": "partitioned/desktop",
+            "mode": "partitioned",
+            "participants": [
+              "laptop",
+              "desktop"
+            ],
+            "rejected": [
+              "desktop: Connection timeout to host http://127.0.0.1:28740/status"
+            ],
+            "warm": false
+          }
+        ],
+        "mode": "auto",
+        "target": null,
+        "reason": "minimum predicted seconds among eligible matches"
+      },
+      "last": {
+        "key": "local/laptop",
+        "warm": false,
+        "load": 0.5723062999895774,
+        "ttft": 1.4583757999935187,
+        "cache_n": 0,
+        "prompt_n": 39,
+        "prompt_ms": 75.078,
+        "prompt_per_token_ms": 1.9250769230769231,
+        "prompt_per_second": 519.4597618476784,
+        "predicted_n": 32,
+        "predicted_ms": 224.098,
+        "predicted_per_token_ms": 7.2289677419354845,
+        "predicted_per_second": 138.33233674553097,
+        "total": 1.6824343999905977
+      },
+      "measurements": {
+        "local/laptop": {
+          "load": 0.5723062999895774,
+          "decode": 0.007228967741935485,
+          "rtt": 0,
+          "prefill": 0.0019250769230769232
+        },
+        "remote/desktop": {
+          "load": 1.0917144999839365,
+          "decode": 0.002208,
+          "rtt": 0.00033560002339072526,
+          "prefill": 0.00018476923076923076
+        },
+        "partitioned/desktop": {
+          "load": 1.7164395999861881,
+          "decode": 0.004677483870967742,
+          "rtt": 0.0003338000096846372,
+          "prefill": 0.000996923076923077
+        }
+      }
+    },
+    {
+      "label": "after cancel",
+      "mode": "auto",
+      "ttft": 0.6543643999902997,
+      "elapsed": 0.8762992999982089,
+      "text": "The ocean, a vast and mysterious domain, is a vast and mysterious domain that surrounds us. It is a place where life thrives, where ecosystems are formed",
+      "nodes": [
+        {
+          "id": "laptop",
+          "device": "CPU",
+          "limit": 2048,
+          "loaded": "local/laptop",
+          "sha": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+          "model": "qwen2.5-0.5b-instruct-q4_k_m",
+          "context": 2048,
+          "rss": 573,
+          "graphs": 0,
+          "activations": 0,
+          "rtt": 0
+        }
+      ],
+      "busy": false,
+      "plan": {
+        "chosen": {
+          "key": "local/laptop",
+          "mode": "local",
+          "participants": [
+            "laptop"
+          ],
+          "rejected": [],
+          "warm": false,
+          "seconds": 0.86524,
+          "load": 0.5723062999895774,
+          "prefill_s_token": 0.0019250769230769232,
+          "decode_s_token": 0.007228967741935485,
+          "network": 0,
+          "measured": [
+            "decode",
+            "load",
+            "prefill",
+            "rtt"
+          ]
+        },
+        "candidates": [
+          {
+            "key": "local/laptop",
+            "mode": "local",
+            "participants": [
+              "laptop"
+            ],
+            "rejected": [],
+            "warm": false,
+            "seconds": 0.86524,
+            "load": 0.5723062999895774,
+            "prefill_s_token": 0.0019250769230769232,
+            "decode_s_token": 0.007228967741935485,
+            "network": 0,
+            "measured": [
+              "decode",
+              "load",
+              "prefill",
+              "rtt"
+            ]
+          }
+        ],
+        "mode": "auto",
+        "target": null,
+        "reason": "minimum predicted seconds among eligible matches"
+      },
+      "last": {
+        "key": "local/laptop",
+        "warm": false,
+        "load": 0.5744925999897532,
+        "ttft": 0.6539345000055619,
+        "cache_n": 0,
+        "prompt_n": 39,
+        "prompt_ms": 78.072,
+        "prompt_per_token_ms": 2.001846153846154,
+        "prompt_per_second": 499.5388871810636,
+        "predicted_n": 32,
+        "predicted_ms": 222.157,
+        "predicted_per_token_ms": 7.166354838709678,
+        "predicted_per_second": 139.54095527037185,
+        "total": 0.8760160000238102
+      },
+      "measurements": {
+        "local/laptop": {
+          "load": 0.5744925999897532,
+          "decode": 0.007166354838709678,
+          "rtt": 0,
+          "prefill": 0.002001846153846154
+        },
+        "remote/desktop": {
+          "load": 1.0917144999839365,
+          "decode": 0.002208,
+          "rtt": 0.00033560002339072526,
+          "prefill": 0.00018476923076923076
+        },
+        "partitioned/desktop": {
+          "load": 1.7164395999861881,
+          "decode": 0.004677483870967742,
+          "rtt": 0.0003338000096846372,
+          "prefill": 0.000996923076923077
+        }
+      }
+    }
+  ],
+  "direct": [
+    {
+      "label": "cold",
+      "ttft": 1.1888763000024483,
+      "elapsed": 1.2569649000070058,
+      "text": "The ocean is a vast and mysterious place, a vast and mysterious place where life has evolved to thrive. It is a place of immense energy and power, a",
+      "load": 1.1460605999745894,
+      "cache_n": 0,
+      "prompt_n": 39,
+      "prompt_ms": 42.025,
+      "prompt_per_token_ms": 1.0775641025641025,
+      "prompt_per_second": 928.0190362879239,
+      "predicted_n": 32,
+      "predicted_ms": 68.106,
+      "predicted_per_token_ms": 2.1969677419354836,
+      "predicted_per_second": 455.17281884121815
+    },
+    {
+      "label": "warm",
+      "ttft": 0.007384800002910197,
+      "elapsed": 0.07299129999591969,
+      "text": "The ocean is a vast and mysterious place, a vast and mysterious place where life has evolved to thrive. It is a place of immense energy and power, a",
+      "load": 0,
+      "cache_n": 0,
+      "prompt_n": 39,
+      "prompt_ms": 6.428,
+      "prompt_per_token_ms": 0.16482051282051283,
+      "prompt_per_second": 6067.205973864343,
+      "predicted_n": 32,
+      "predicted_ms": 65.569,
+      "predicted_per_token_ms": 2.1151290322580647,
+      "predicted_per_second": 472.7843950647409
+    },
+    {
+      "label": "warm",
+      "ttft": 0.006647400005022064,
+      "elapsed": 0.07363329999498092,
+      "text": "The ocean is a vast and mysterious place, a vast and mysterious place where life has evolved to thrive. It is a place of immense energy and power, a",
+      "load": 0,
+      "cache_n": 0,
+      "prompt_n": 39,
+      "prompt_ms": 6.081,
+      "prompt_per_token_ms": 0.15592307692307694,
+      "prompt_per_second": 6413.418845584608,
+      "predicted_n": 32,
+      "predicted_ms": 66.913,
+      "predicted_per_token_ms": 2.158483870967742,
+      "predicted_per_second": 463.2881502846981
+    },
+    {
+      "label": "warm",
+      "ttft": 0.007065999991027638,
+      "elapsed": 0.07213519999640994,
+      "text": "The ocean is a vast and mysterious place, a vast and mysterious place where life has evolved to thrive. It is a place of immense energy and power, a",
+      "load": 0,
+      "cache_n": 0,
+      "prompt_n": 39,
+      "prompt_ms": 6.141,
+      "prompt_per_token_ms": 0.15746153846153846,
+      "prompt_per_second": 6350.75720566683,
+      "predicted_n": 32,
+      "predicted_ms": 65.047,
+      "predicted_per_token_ms": 2.098290322580645,
+      "predicted_per_second": 476.5784740264732
+    }
+  ]
+}
