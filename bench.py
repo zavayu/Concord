@@ -130,11 +130,11 @@ async def run(tmp):
                 assert b"generation interrupted" in tail and b"[DONE]" not in tail
             await request("local", label="peer down")
             assert "error" in rows[-1]["nodes"][1]
+            async with s.post(base+CHAT, headers=headers, json={**BODY, "timeout":.001}) as r:
+                assert r.status == 504, await r.text()
             home["peers"] = []
             a.write_text(json.dumps(home))
             assert len((await status())["nodes"]) == 1
-            async with s.post(base+CHAT, headers=headers, json={**BODY, "timeout":.001}) as r:
-                assert r.status == 504, await r.text()
             async with s.post(base+CHAT, headers=headers, json={**BODY, "mode":"local", "max_tokens":1024}) as r:
                 assert r.status == 200, await r.text()
                 await r.content.readline()
@@ -184,5 +184,3 @@ if __name__ == "__main__":
     else:
         with tempfile.TemporaryDirectory() as folder:
             asyncio.run(run(Path(folder)))
-
-

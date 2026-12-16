@@ -78,6 +78,8 @@ class Engine:
                 before = time.monotonic()
                 async with self.http.get(url(peer["port"], "/status"), headers=headers,
                                          timeout=aiohttp.ClientTimeout(sock_connect=.8)) as r:
+                    if r.status == 400:
+                        raise ValueError((await r.json()).get("error", "inventory failed"))
                     await check(r)
                     n = (await r.json())["nodes"][0]
                 if n["loaded"] == "local/"+name:

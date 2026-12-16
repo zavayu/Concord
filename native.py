@@ -59,9 +59,18 @@ class Native:
     async def status(self):
         c = self.cfg
         dev = c["device"]
-        gpus = await asyncio.to_thread(devices) if dev != "CPU" else {}
-        if dev != "CPU" and dev not in gpus:
-            raise ValueError(f"{dev} unavailable, check driver or configure CPU")
+        gpus = {}
+        if dev != "CPU":
+            # Handle a transient missing adapter during Windows enumeration.
+            # Retry the read once, never fall back to stale memory figures.
+            for attempt in range(2):
+                gpus = await asyncio.to_thread(devices)
+                if dev in gpus:
+                    break
+                if not attempt:
+                    await asyncio.sleep(.1)
+            else:
+                raise ValueError(f"{dev} unavailable, check driver or configure CPU")
         mem = psutil.virtual_memory()
         p = psutil.Process(self.proc.pid) if self.live() else None
         return dict(id=c["id"], device=dev, gpus=gpus, cpu=os.cpu_count(),
