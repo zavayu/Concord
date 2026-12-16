@@ -1,0 +1,2 @@
+# Linux x86-64 only. The Windows testbed uses the matching VS LLVM tool.
+clang-format==19.1.5 --hash=sha256:a91ef7774c1b500d27ab7edf548689c6fdfdb63aa1e0dc2fc6549de1e37f7d4a

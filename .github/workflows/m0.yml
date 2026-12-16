@@ -1,0 +1,41 @@
+name: Native CPU reference
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  cpu:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      RUSTUP_TOOLCHAIN: 1.98.1
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.98.1 --profile minimal --component rustfmt,clippy
+      - run: cargo fetch --locked
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - name: Format and compile on Linux
+        if: runner.os == 'Linux'
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --require-hashes --only-binary=:all: -r .github/format-requirements.txt
+          .venv/bin/clang-format --dry-run --Werror native/reference.cpp
+          cmake -S native -B target/native -DCMAKE_BUILD_TYPE=Release
+          cmake --build target/native --target concord-reference --parallel 3
+      - name: Compile on Windows
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          cmake -S native -B target/native -G Ninja -DCMAKE_BUILD_TYPE=Release || exit /b 1
+          cmake --build target/native --target concord-reference --parallel 3
+      - run: cargo run --locked --release -- fetch
+      - run: cargo run --locked --release -- check
+      - run: cargo run --locked --release -- replay
