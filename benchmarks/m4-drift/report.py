@@ -63,8 +63,31 @@ def audit(d):
     print("Verified 27 blocks, 287 oracle batches and eight Vulkan middle spans.")
 
 
+def audit_cuda():
+    cuda = load(HERE / "cuda.json")
+    errors = cuda["peak_error_vs_double_default_and_f32_request"]
+    assert len(errors) == 10 and all(a == b for a, b in errors.values())
+    path = HERE.parent / "m4-capacity/hybrid-physical.jsonl"
+    runs = [json.loads(line) for line in path.read_bytes().splitlines()]
+    assert runs[0]["loopback"] is False
+    starts = []
+    for run in runs[1:]:
+        if run["middle"] != "Cuda":
+            continue
+        assert run["cut"] == 27 and run["accepted"] is False
+        starts.append(run["first"])
+        local = cuda["tails_to_cut_27"][str(run["first"])]
+        physical = run["metrics"]
+        assert max(local["prefill"], local["decode"]) == physical["boundary"]
+        assert local["relative"] == physical["relative"]
+        assert physical["trajectory"] > LIMITS["trajectory"]
+    assert sorted(starts) == [19, 22, 24]
+    print("Offline CUDA reproduces both boundary maxima for all three physical middle spans.")
+
+
 if __name__ == "__main__":
     report = summarize(Path(sys.argv[1])) if len(sys.argv) > 1 else load(OUTPUT)
     audit(report)
+    audit_cuda()
     if len(sys.argv) > 1:
         OUTPUT.write_text(json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n")

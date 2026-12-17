@@ -25,7 +25,7 @@ Concord is a distributed inference engine for running a chosen language model ac
 
 The specification governs product behavior. The contracts refine it. The plan tracks delivery. Change these together when a decision changes. Historical documents describe only their tagged revision.
 
-**Next engineering task** — Qualify both Vulkan/CUDA orders across the physical network, then generalize the fixture-specific loader and validate combined resident capacity with a larger verified artifact. The decisive capacity test is a model that fits only when at least two peers contribute memory.
+**Next engineering task** — Begin M5 with model inventory and sharing policy, then resource reservations and queued execution. The [kernel investigation](docs/m4-drift.md) is closed. M4 still needs a qualifying two-GPU 32B route and a larger model that fits only when at least two peers contribute memory.
 
 ## Contributing
 

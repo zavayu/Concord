@@ -54,6 +54,16 @@ Block 23 produces the largest isolated prompt error among these eight blocks, 1.
 
 Block 26 peaks at row 0, channel 3388. The down projection gives -19.283 on CPU and -19.089 on Vulkan with identical inputs. FP32 accumulation yields -19.216 against -19.228 in double. The projection samples alone cannot attribute the trajectory change to a particular channel.
 
+## Laptop findings and stopping decision
+
+The [CUDA console measurements](../benchmarks/m4-drift/cuda.json) reproduce both maximum absolute and maximum relative boundary errors from the [physical middle runs](../benchmarks/m4-capacity/hybrid-physical.jsonl) exactly for starts 19, 22 and 24. The offline run needed no network to reproduce those statistics. Matching maxima do not establish equality of every tensor element.
+
+On block 5, row 1, down-projection channel 3094, the CPU–CUDA difference fell from 93.652 to 0.268 when both received the CPU SwiGLU input. The cumulative block difference was 93.646 and the isolated block difference was 13.592. This supports amplification of earlier arithmetic differences. All ten sampled CUDA projections reported the same maximum error against double with and without the FP32 request. Those maxima alone cannot identify the accumulator type.
+
+Close the kernel investigation here. Keep the existing regression results and placement exclusions. Reopen for evidence of a correctness defect, a repeatable quality regression or a specific optimization with a measurable payoff. The short teacher-forced fixture cannot establish general model quality.
+
+Before changing eligibility, define a bounded, versioned comparison against conventional local execution of the same artifact. Choose the task sample and margins before running it. Prioritize executable coding checks, reasoning and long-context retrieval. Compare task success, held-out loss and cost. Reuse existing controls where compatible. Keep integrity, placement, finite-value and memory checks mandatory. No further kernel sweep is scheduled.
+
 ## Reproduction
 
 From an existing M4 checkout with its configured build and local capacity model, run the applicable command in Windows PowerShell.
