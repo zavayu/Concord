@@ -393,68 +393,87 @@ impl Peer {
                 result["prefix_metrics"] = prefix_evidence.boundary_report();
             }
         }
+        // Repeats are restricted to the in-process desktop control (both peers
+        // share one environment). Each measurement starts with empty KV state.
+        let repeats =
+            if local && first == 0 && std::env::var_os("CONCORD_CAPACITY_REPEAT").is_some() {
+                5
+            } else {
+                1
+            };
+        let mut trials = vec![];
         if accepted {
-            worker.reset()?;
-            if let Some(cpu) = prefix.as_mut() {
-                cpu.reset()?;
-            }
-            p.send(Msg::Ok)?;
-            p.expect_ok()?;
-            let start = Instant::now();
-            let mut ids = vec![];
-            let mut first_us = 0;
-            pos = 0;
-            inputs = prompt;
-            for i in 0..32 {
-                self.node.contact(pin)?;
-                let piece = if head {
-                    if let Some(cpu) = prefix.as_mut() {
-                        p.send_rows(pos, &prefix_rows(cpu, &inputs)?, MODEL)?;
+            for _ in 0..repeats {
+                worker.reset()?;
+                if let Some(cpu) = prefix.as_mut() {
+                    cpu.reset()?;
+                }
+                p.send(Msg::Ok)?;
+                p.expect_ok()?;
+                let start = Instant::now();
+                let mut ids = vec![];
+                let mut first_us = 0;
+                pos = 0;
+                inputs = prompt.clone();
+                for i in 0..32 {
+                    self.node.contact(pin)?;
+                    let piece = if head {
+                        if let Some(cpu) = prefix.as_mut() {
+                            p.send_rows(pos, &prefix_rows(cpu, &inputs)?, MODEL)?;
+                        }
+                        let v = p.receive_rows(pos, inputs.len(), MODEL)?;
+                        let Output::Token(id) = worker.rows(&v)? else {
+                            return Err("projection".into());
+                        };
+                        let (_, eos) = worker.piece(id)?;
+                        p.send(Msg::Done {
+                            position: pos + inputs.len(),
+                            result: Some(Piece {
+                                id,
+                                text: vec![],
+                                eos,
+                            }),
+                        })?;
+                        (id, eos)
+                    } else {
+                        let rows = middle_rows(&mut worker, &mut p, first, pos, &inputs)?;
+                        p.send_rows(pos, &rows, MODEL)?;
+                        let Msg::Done {
+                            position,
+                            result: Some(piece),
+                        } = p.recv()?
+                        else {
+                            return Err("missing token".into());
+                        };
+                        ensure(
+                            position == pos + inputs.len()
+                                && (0..GEOMETRY.vocab as i32).contains(&piece.id)
+                                && piece.text.is_empty(),
+                            "wrong token",
+                        )?;
+                        (piece.id, piece.eos)
+                    };
+                    if i == 0 {
+                        first_us = start.elapsed().as_micros();
                     }
-                    let v = p.receive_rows(pos, inputs.len(), MODEL)?;
-                    let Output::Token(id) = worker.rows(&v)? else {
-                        return Err("projection".into());
-                    };
-                    let (_, eos) = worker.piece(id)?;
-                    p.send(Msg::Done {
-                        position: pos + inputs.len(),
-                        result: Some(Piece {
-                            id,
-                            text: vec![],
-                            eos,
-                        }),
-                    })?;
-                    (id, eos)
-                } else {
-                    let rows = middle_rows(&mut worker, &mut p, first, pos, &inputs)?;
-                    p.send_rows(pos, &rows, MODEL)?;
-                    let Msg::Done {
-                        position,
-                        result: Some(piece),
-                    } = p.recv()?
-                    else {
-                        return Err("missing token".into());
-                    };
-                    ensure(
-                        position == pos + inputs.len()
-                            && (0..GEOMETRY.vocab as i32).contains(&piece.id)
-                            && piece.text.is_empty(),
-                        "wrong token",
-                    )?;
-                    (piece.id, piece.eos)
-                };
-                if i == 0 {
-                    first_us = start.elapsed().as_micros();
+                    ids.push(piece.0);
+                    if piece.1 {
+                        break;
+                    }
+                    pos += inputs.len();
+                    inputs = vec![piece.0];
                 }
-                ids.push(piece.0);
-                if piece.1 {
-                    break;
+                let sample =
+                    json!({"ids":ids,"first_us":first_us,"elapsed_us":start.elapsed().as_micros()});
+                if repeats > 1 {
+                    ensure(ids == targets, "repeated control output changed")?;
                 }
-                pos += inputs.len();
-                inputs = vec![piece.0];
+                trials.push(sample);
             }
-            result["generation"] =
-                json!({"ids":ids,"first_us":first_us,"elapsed_us":start.elapsed().as_micros()});
+            result["generation"] = trials[0].clone();
+            if repeats > 1 {
+                result["warm_trials"] = json!(trials);
+            }
         }
         p.send(Msg::Ok)?;
         p.expect_ok()?;

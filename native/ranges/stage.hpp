@@ -219,6 +219,14 @@ class Stage {
         cp.n_batch = cp.n_ubatch = 512;
         cp.n_outputs_max = r.head() ? 1 : 512;
         cp.n_threads = cp.n_threads_batch = 1;
+        // Opt-in local capacity benchmark only. Keep the oracle and small fixtures fixed.
+        if (!device && !reference_layers && width == capacity_geometry.hidden) {
+            if (const char *threads = std::getenv("CONCORD_CAPACITY_CPU_THREADS")) {
+                check(threads[0] >= '1' && threads[0] <= '8' && !threads[1],
+                      "capacity CPU threads must be 1 through 8");
+                cp.n_threads = cp.n_threads_batch = threads[0] - '0';
+            }
+        }
         cp.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_DISABLED;
         cp.embeddings = !r.head();
         cp.pooling_type = LLAMA_POOLING_TYPE_NONE;

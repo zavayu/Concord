@@ -1,4 +1,5 @@
 # Sample the two local workers. Run with other Concord workers stopped.
+param([ValidateRange(1,8)][int]$Threads=1, [switch]$Repeat)
 $CpuMiB=10240
 $VulkanMiB=11776
 $ErrorActionPreference='Stop'
@@ -13,7 +14,17 @@ if (!(Test-Path private/capacity/reference.bin)) { throw 'Run capacity-reference
 cargo build --locked --release -p concord-peer --example capacity
 if ($LASTEXITCODE) { throw 'Build failed' }
 $dir = New-Item -ItemType Directory -Force "private/capacity/$(Get-Date -Format yyyyMMdd-HHmmss)"
-$job = Start-Process target/release/examples/capacity.exe -ArgumentList "desktop $CpuMiB $VulkanMiB" -WindowStyle Hidden -PassThru -RedirectStandardOutput "$dir/run.jsonl" -RedirectStandardError "$dir/console.log"
+$oldRepeat = $env:CONCORD_CAPACITY_REPEAT
+$oldThreads = $env:CONCORD_CAPACITY_CPU_THREADS
+try {
+    $env:CONCORD_CAPACITY_REPEAT = if ($Repeat) { "1" } else { $null }
+    $env:CONCORD_CAPACITY_CPU_THREADS = "$Threads"
+    Set-Content -LiteralPath "$dir/threads.txt" -Value $Threads
+    $job = Start-Process target/release/examples/capacity.exe -ArgumentList "desktop $CpuMiB $VulkanMiB" -WindowStyle Hidden -PassThru -RedirectStandardOutput "$dir/run.jsonl" -RedirectStandardError "$dir/console.log"
+} finally {
+    $env:CONCORD_CAPACITY_CPU_THREADS = $oldThreads
+    $env:CONCORD_CAPACITY_REPEAT = $oldRepeat
+}
 $null = $job.Handle
 & "$PSScriptRoot/capacity-samples.ps1" -Owner $job.Id -OutputFile "$dir/samples.csv"
 $job.WaitForExit()

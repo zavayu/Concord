@@ -6,6 +6,14 @@ The [32B artifact](https://huggingface.co/bartowski/Qwen2.5-32B-Instruct-GGUF/tr
 
 The [qualified control](../benchmarks/m4-capacity/desktop-control.json) repeated with zero maximum residual and logit errors. All 32 free tokens matched the full graph. With one CPU thread and 37 Vulkan blocks, the separate timing run took 8.254 s to the first token after reset and 24.091 s for 32 tokens, giving 1.96 tokens/s over the remaining 31 intervals. This single sample is a correctness baseline. It does not establish the fastest single-host plan. Physical CUDA/Vulkan capacity is pending.
 
+## Desktop thread sweep
+
+The capacity benchmark accepts one through eight CPU threads for the large CPU worker. The default remains one. The full-graph reference, GPU workers and small fixtures retain their original settings. Rebuild the native CPU worker after updating the branch. Run `powershell -NoProfile -File scripts/capacity-desktop.ps1 -Threads 8 -Repeat` twice to collect two groups of five requests. Each launch verifies the model and qualifies newly loaded workers. It resets KV before every request and requires all output IDs to match the reference. The clock starts after both reset acknowledgements and excludes verification, loading and teacher forcing.
+
+All three loads produced zero maximum residual and logit errors. Across ten warm requests the median was 5.91 tokens/s (range 5.75–5.95) with a median first token at 1.492 s. Each generated 32 matching tokens.
+
+The [raw results](../benchmarks/m4-capacity/desktop-threads.json) keep the initial eight-thread sample separate from the ten repeats. Use `python benchmarks/m4-capacity/report.py` to verify the counts, allocations, gates, tokens and rates. OS file caching, background load and thermals were uncontrolled. Only the desktop was retested with eight threads. The single-thread physical result is a separate control and cannot establish the speed of a tuned two-machine plan.
+
 ## Physical GPU result
 
 The [CUDA to Vulkan trial](../benchmarks/m4-capacity/cuda-vulkan-22-rejected.json) loaded all 64 layers and completed 41 teacher-forced calls over the LAN. All 32 greedy choices matched. Three frozen limits failed, so generation was blocked. This proves that both assigned ranges could be loaded and exercised. Sustained resident decoding remains unproven.

@@ -139,5 +139,5 @@ For each scenario compute placement regret as `(median_auto − best_matched_man
 
 1. Preserve the [physical baseline](m4-physical.md) and its placement-specific rejections. Repeat timings before using them for placement predictions.
 2. Collect the reverse link profile and laptop first-token times from the laptop capture.
-3. The [32B capacity trial](m4-capacity.md) rejected CUDA → Vulkan at cut 22. Keep this plan blocked and qualify the CPU-assisted placements separately. The loader and workers support a second reviewed geometry. Aggregate resident-memory capacity needs a still larger artifact. Retain loopback results as separate controls.
+3. The [32B capacity trial](m4-capacity.md) rejected CUDA → Vulkan at cut 22. The three-stage CPU control passed on the physical pair. CUDA middle spans and four Vulkan-first prefill cuts failed. Preserve each exclusion. Further GPU work needs a kernel-level error comparison against the same frozen oracle before new end-to-end runs. The loader and workers support a second reviewed geometry. Aggregate resident-memory capacity needs a still larger artifact. Retain loopback results as separate controls.
 4. Complete CPU thread/core-class profiling and production battery-sharing policy. Resolve persistent pairing, profile freshness, admission margins, model-family expansion and release licensing with evidence.

@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import math
+import statistics
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -97,6 +98,36 @@ def screen(weights):
         print("Vulkan prefix", cut, "passed" if passed else "rejected")
 
 
+def desktop_threads(weights):
+    records = read(HERE / "desktop-threads.json")
+    reference = read(FIXTURES / "m4-capacity-reference.json")
+    check(records["threads"] == 8 and len(records["runs"]) == 3, "load count")
+    rates, firsts = [], []
+    for i, run in enumerate(records["runs"]):
+        head, prefix = run["head"], run["prefix"]
+        audit(run, 27)
+        check(head["accepted"] and prefix["accepted"], "unqualified thread count")
+        for participant, partner, span, budget in (
+            (head, prefix, weights[27:], 11776),
+            (prefix, head, weights[:27], 10240),
+        ):
+            sizes = participant["allocations"]
+            check(sizes == partner["other_allocations"] and sum(sizes) <= budget * MIB, "allocation")
+            check(sum(span) <= sizes[0] <= sum(span) + MIB and sizes[1] == len(span)*8*MIB, "ownership")
+            check(participant["load_us"] == partner["other_load_us"] > 0, "load time")
+        if i == 0:  # Initial single request, outside the repeat benchmark.
+            continue
+        check(len(head["warm_trials"]) == len(prefix["warm_trials"]) == 5, "repeat count")
+        for h, p in zip(head["warm_trials"], prefix["warm_trials"]):
+            check(h["ids"] == p["ids"] == reference["targets"], "repeat IDs")
+            check(h["elapsed_us"] > h["first_us"] > 0, "repeat timing")
+            rates.append(31e6 / (h["elapsed_us"] - h["first_us"]))
+            firsts.append(h["first_us"] / 1e6)
+    print(f"8 threads, {len(rates)} warm requests, median {statistics.median(rates):.2f} "
+          f"tokens/s (range {min(rates):.2f} to {max(rates):.2f}), "
+          f"median first token {statistics.median(firsts):.3f}s")
+
+
 def main():
     x = read(HERE / "desktop-inspection.json")["inspection"]
     w = x["weights"]
@@ -113,6 +144,7 @@ def main():
     audit(read(HERE / "cuda-vulkan-22-rejected.json"), 22)
     hybrid(HERE / "hybrid-loopback.jsonl", w, local=True)
     hybrid(HERE / "hybrid-physical.jsonl", w)
+    desktop_threads(w)
     if len(sys.argv) == 2:
         if sys.argv[1].endswith(".jsonl"):
             return hybrid(Path(sys.argv[1]), w)
