@@ -1,0 +1,1349 @@
+{
+  "backend": "Vulkan",
+  "block5_same_input": {
+    "index": 8214,
+    "max_abs": 240.927734375,
+    "reference_peak": 14731.0751953125,
+    "relative": 0.016235726612161154
+  },
+  "cpu_probe_effect": {
+    "index": 0,
+    "max_abs": 0.0,
+    "reference_peak": 17374.767578125,
+    "relative": 0.0
+  },
+  "disabled": {
+    "COOPMAT": {
+      "cumulative": 69.453125,
+      "isolated": 27.9677734375
+    },
+    "F16": {
+      "cumulative": 88.958984375,
+      "isolated": 1.8583984375
+    },
+    "FUSION": {
+      "cumulative": 162.5966796875,
+      "isolated": 240.927734375
+    },
+    "INTEGER_DOT_PRODUCT": {
+      "cumulative": 162.5966796875,
+      "isolated": 240.927734375
+    },
+    "MMVQ": {
+      "cumulative": 162.5966796875,
+      "isolated": 240.927734375
+    }
+  },
+  "gpu_probe_effect": {
+    "index": 0,
+    "max_abs": 0.0,
+    "reference_peak": 17196.296875,
+    "relative": 0.0
+  },
+  "layers": [
+    {
+      "channel": 4675,
+      "peak": 0.09025001525878906,
+      "relative": 0.02056335065804746,
+      "row": 0
+    },
+    {
+      "channel": 2159,
+      "peak": 0.39023542404174805,
+      "relative": 0.024166350731950382,
+      "row": 0
+    },
+    {
+      "channel": 3094,
+      "peak": 1.0155858993530273,
+      "relative": 0.16058698416549363,
+      "row": 36
+    },
+    {
+      "channel": 4675,
+      "peak": 1.5207633972167969,
+      "relative": 0.14758577011894736,
+      "row": 34
+    },
+    {
+      "channel": 4675,
+      "peak": 6.2132568359375,
+      "relative": 0.14151666099790253,
+      "row": 0
+    },
+    {
+      "channel": 3094,
+      "peak": 162.5966796875,
+      "relative": 0.1438094686253361,
+      "row": 1
+    },
+    {
+      "channel": 3094,
+      "peak": 169.66015625,
+      "relative": 0.16495692936249468,
+      "row": 1
+    },
+    {
+      "channel": 3094,
+      "peak": 167.841796875,
+      "relative": 0.14290719745059421,
+      "row": 1
+    },
+    {
+      "channel": 3094,
+      "peak": 169.111328125,
+      "relative": 0.11367171812323557,
+      "row": 1
+    },
+    {
+      "channel": 3094,
+      "peak": 169.69140625,
+      "relative": 0.10317011990166867,
+      "row": 1
+    },
+    {
+      "channel": 3094,
+      "peak": 170.234375,
+      "relative": 0.09521210424326447,
+      "row": 1
+    },
+    {
+      "channel": 3094,
+      "peak": 170.78125,
+      "relative": 0.09001452936560955,
+      "row": 1
+    },
+    {
+      "channel": 3094,
+      "peak": 172.173828125,
+      "relative": 0.090082424955659,
+      "row": 1
+    },
+    {
+      "channel": 3094,
+      "peak": 172.10546875,
+      "relative": 0.08703221108941503,
+      "row": 1
+    },
+    {
+      "channel": 3094,
+      "peak": 173.8984375,
+      "relative": 0.08477168308241134,
+      "row": 1
+    },
+    {
+      "channel": 3094,
+      "peak": 176.44140625,
+      "relative": 0.08360608031317056,
+      "row": 1
+    },
+    {
+      "channel": 3094,
+      "peak": 176.404296875,
+      "relative": 0.08177006904573307,
+      "row": 1
+    },
+    {
+      "channel": 3094,
+      "peak": 177.0703125,
+      "relative": 0.07669855473745285,
+      "row": 1
+    },
+    {
+      "channel": 3094,
+      "peak": 177.072265625,
+      "relative": 0.07485204279627289,
+      "row": 1
+    },
+    {
+      "channel": 3094,
+      "peak": 177.068359375,
+      "relative": 0.07304660998185346,
+      "row": 1
+    },
+    {
+      "channel": 3094,
+      "peak": 177.111328125,
+      "relative": 0.07299264323498912,
+      "row": 1
+    },
+    {
+      "channel": 3094,
+      "peak": 177.09765625,
+      "relative": 0.07191490717861711,
+      "row": 1
+    },
+    {
+      "channel": 3094,
+      "peak": 177.021484375,
+      "relative": 0.07086346227255608,
+      "row": 1
+    },
+    {
+      "channel": 3094,
+      "peak": 178.318359375,
+      "relative": 0.06899887890262665,
+      "row": 1
+    },
+    {
+      "channel": 3094,
+      "peak": 178.412109375,
+      "relative": 0.06583874137272677,
+      "row": 1
+    },
+    {
+      "channel": 3094,
+      "peak": 178.43359375,
+      "relative": 0.06457164945440469,
+      "row": 1
+    },
+    {
+      "channel": 3094,
+      "peak": 178.470703125,
+      "relative": 0.06341948217334768,
+      "row": 1
+    }
+  ],
+  "middle": {
+    "backend": "Vulkan",
+    "calls": 41,
+    "control": {
+      "boundary": 0.0,
+      "calls": 41,
+      "different_ids": 0,
+      "heldout": 0.0,
+      "logit": 0.0,
+      "mean_top5": 1.0,
+      "min_top5": 1.0,
+      "relative": 0.0,
+      "targets": 32,
+      "trajectory": 0.0
+    },
+    "ffn": {
+      "23": {
+        "channel": 4675,
+        "replay": {
+          "blk.23.ffn_down.weight": {
+            "channel": 4675,
+            "channel_cpu": 39.759666442871094,
+            "channel_gpu": 38.802734375,
+            "channel_gpu_f32acc": 39.779056549072266,
+            "channel_gpu_own_input": 38.21875,
+            "channel_reference": 39.78630828857422,
+            "cpu_rhs": "q8_K",
+            "cpu_vs_gpu": {
+              "index": 3094,
+              "max_abs": 0.9609375,
+              "reference_peak": 39.759666442871094,
+              "relative": 0.026711016967931454
+            },
+            "cpu_vs_packed_dot": {
+              "index": 4675,
+              "max_abs": 1.52587890625e-05,
+              "reference_peak": 39.759666442871094,
+              "relative": 5.525450515806615e-07
+            },
+            "fp64_vs_cpu": {
+              "index": 477,
+              "max_abs": 0.050374507904052734,
+              "reference_peak": 39.78630828857422,
+              "relative": 0.012841200500082701
+            },
+            "fp64_vs_gpu": {
+              "index": 4675,
+              "max_abs": 0.9835739135742188,
+              "reference_peak": 39.78630828857422,
+              "relative": 0.023860242413643307
+            },
+            "fp64_vs_gpu_f32acc": {
+              "index": 4675,
+              "max_abs": 0.007251739501953125,
+              "reference_peak": 39.78630828857422,
+              "relative": 0.00017795156425912234
+            },
+            "fp64_vs_gpu_single": {
+              "index": 2689,
+              "max_abs": 0.01103907823562622,
+              "reference_peak": 39.78630828857422,
+              "relative": 0.0033370184432729264
+            },
+            "gpu_batch_vs_single": {
+              "index": 4675,
+              "max_abs": 0.9818496704101562,
+              "reference_peak": 38.802734375,
+              "relative": 0.0244252911008149
+            },
+            "gpu_input_change": {
+              "index": 4675,
+              "max_abs": 0.583984375,
+              "reference_peak": 38.802734375,
+              "relative": 0.017121592286962153
+            },
+            "row": 1,
+            "weight_type": "q4_K"
+          },
+          "blk.23.ffn_gate.weight": {
+            "channel": 9808,
+            "channel_cpu": 5.874258518218994,
+            "channel_gpu": 5.84375,
+            "channel_gpu_f32acc": 5.856292724609375,
+            "channel_gpu_own_input": 5.84375,
+            "channel_reference": 5.858643531799316,
+            "cpu_rhs": "q8_K",
+            "cpu_vs_gpu": {
+              "index": 5863,
+              "max_abs": 0.04658091068267822,
+              "reference_peak": 5.874258518218994,
+              "relative": 0.01828500204022708
+            },
+            "cpu_vs_packed_dot": {
+              "index": 2649,
+              "max_abs": 1.341104507446289e-06,
+              "reference_peak": 5.874258518218994,
+              "relative": 3.076431787173951e-07
+            },
+            "fp64_vs_cpu": {
+              "index": 5863,
+              "max_abs": 0.04338657855987549,
+              "reference_peak": 5.858643531799316,
+              "relative": 0.016671852514669922
+            },
+            "fp64_vs_gpu": {
+              "index": 22309,
+              "max_abs": 0.04395890235900879,
+              "reference_peak": 5.858643531799316,
+              "relative": 0.009052172713500966
+            },
+            "fp64_vs_gpu_f32acc": {
+              "index": 9808,
+              "max_abs": 0.0023508071899414062,
+              "reference_peak": 5.858643531799316,
+              "relative": 0.00048107199474683803
+            },
+            "fp64_vs_gpu_single": {
+              "index": 841,
+              "max_abs": 0.01086270809173584,
+              "reference_peak": 5.858643531799316,
+              "relative": 0.004920422292072643
+            },
+            "gpu_batch_vs_single": {
+              "index": 22309,
+              "max_abs": 0.038001298904418945,
+              "reference_peak": 5.84375,
+              "relative": 0.010136249874233387
+            },
+            "gpu_input_change": {
+              "index": 2167,
+              "max_abs": 0.00634765625,
+              "reference_peak": 5.84375,
+              "relative": 0.000884660652984726
+            },
+            "row": 1,
+            "weight_type": "q4_K"
+          },
+          "blk.23.ffn_up.weight": {
+            "channel": 9808,
+            "channel_cpu": 4.585940361022949,
+            "channel_gpu": 4.51953125,
+            "channel_gpu_f32acc": 4.616151809692383,
+            "channel_gpu_own_input": 4.51953125,
+            "channel_reference": 4.617046356201172,
+            "cpu_rhs": "q8_K",
+            "cpu_vs_gpu": {
+              "index": 9808,
+              "max_abs": 0.06640911102294922,
+              "reference_peak": 4.585940361022949,
+              "relative": 0.025294884359466266
+            },
+            "cpu_vs_packed_dot": {
+              "index": 25143,
+              "max_abs": 8.940696716308594e-07,
+              "reference_peak": 4.585940361022949,
+              "relative": 5.65309787414424e-07
+            },
+            "fp64_vs_cpu": {
+              "index": 9104,
+              "max_abs": 0.032987743616104126,
+              "reference_peak": 4.617046356201172,
+              "relative": 0.02427786722717482
+            },
+            "fp64_vs_gpu": {
+              "index": 9808,
+              "max_abs": 0.09751510620117188,
+              "reference_peak": 4.617046356201172,
+              "relative": 0.007559286095730953
+            },
+            "fp64_vs_gpu_f32acc": {
+              "index": 13233,
+              "max_abs": 0.00125885009765625,
+              "reference_peak": 4.617046356201172,
+              "relative": 0.0004631736822203424
+            },
+            "fp64_vs_gpu_single": {
+              "index": 395,
+              "max_abs": 0.00935276597738266,
+              "reference_peak": 4.617046356201172,
+              "relative": 0.008661524491536331
+            },
+            "gpu_batch_vs_single": {
+              "index": 9808,
+              "max_abs": 0.09166908264160156,
+              "reference_peak": 4.51953125,
+              "relative": 0.011471275346960118
+            },
+            "gpu_input_change": {
+              "index": 23426,
+              "max_abs": 0.00390625,
+              "reference_peak": 4.51953125,
+              "relative": 0.0009955718979844958
+            },
+            "row": 1,
+            "weight_type": "q4_K"
+          }
+        },
+        "row": 1,
+        "signals": {
+          "ffn_inp-23": {
+            "index": 2953,
+            "max_abs": 0.10799694061279297,
+            "reference_peak": 17316.72265625,
+            "relative": 0.000155526413353396
+          },
+          "ffn_norm-23": {
+            "index": 179211,
+            "max_abs": 0.014520406723022461,
+            "reference_peak": 16.007551193237305,
+            "relative": 0.005449555973869339
+          },
+          "ffn_out-23": {
+            "index": 9795,
+            "max_abs": 1.5409164428710938,
+            "reference_peak": 39.759666442871094,
+            "relative": 0.022352256979583474
+          },
+          "ffn_swiglu-23": {
+            "index": 37456,
+            "max_abs": 0.5287971496582031,
+            "reference_peak": 26.86349105834961,
+            "relative": 0.014318451061630454
+          }
+        }
+      },
+      "26": {
+        "channel": 3388,
+        "replay": {
+          "blk.26.ffn_down.weight": {
+            "channel": 3388,
+            "channel_cpu": -19.28314971923828,
+            "channel_gpu": -19.0887451171875,
+            "channel_gpu_f32acc": -19.215620040893555,
+            "channel_gpu_own_input": -19.03216552734375,
+            "channel_reference": -19.228342056274414,
+            "cpu_rhs": "q8_K",
+            "cpu_vs_gpu": {
+              "index": 2057,
+              "max_abs": 0.23436927795410156,
+              "reference_peak": 19.28314971923828,
+              "relative": 0.012256718402434495
+            },
+            "cpu_vs_packed_dot": {
+              "index": 3409,
+              "max_abs": 9.5367431640625e-06,
+              "reference_peak": 19.28314971923828,
+              "relative": 3.9813222843402356e-07
+            },
+            "fp64_vs_cpu": {
+              "index": 3417,
+              "max_abs": 0.13031220436096191,
+              "reference_peak": 19.228342056274414,
+              "relative": 0.009651241342395533
+            },
+            "fp64_vs_gpu": {
+              "index": 2057,
+              "max_abs": 0.20068359375,
+              "reference_peak": 19.228342056274414,
+              "relative": 0.007808595473321426
+            },
+            "fp64_vs_gpu_f32acc": {
+              "index": 3388,
+              "max_abs": 0.012722015380859375,
+              "reference_peak": 19.228342056274414,
+              "relative": 0.0003716523203349441
+            },
+            "fp64_vs_gpu_single": {
+              "index": 327,
+              "max_abs": 0.04455128312110901,
+              "reference_peak": 19.228342056274414,
+              "relative": 0.003201997220697052
+            },
+            "gpu_batch_vs_single": {
+              "index": 2057,
+              "max_abs": 0.2162036895751953,
+              "reference_peak": 19.0887451171875,
+              "relative": 0.008369079600747828
+            },
+            "gpu_input_change": {
+              "index": 4599,
+              "max_abs": 0.11505126953125,
+              "reference_peak": 19.0887451171875,
+              "relative": 0.0046076408104536205
+            },
+            "row": 0,
+            "weight_type": "q4_K"
+          },
+          "blk.26.ffn_gate.weight": {
+            "channel": 21607,
+            "channel_cpu": 11.80876636505127,
+            "channel_gpu": 11.796875,
+            "channel_gpu_f32acc": 11.81029224395752,
+            "channel_gpu_own_input": 11.8125,
+            "channel_reference": 11.810416221618652,
+            "cpu_rhs": "q8_K",
+            "cpu_vs_gpu": {
+              "index": 9886,
+              "max_abs": 0.03152036666870117,
+              "reference_peak": 11.80876636505127,
+              "relative": 0.008914278354582698
+            },
+            "cpu_vs_packed_dot": {
+              "index": 7348,
+              "max_abs": 5.960464477539062e-07,
+              "reference_peak": 11.80876636505127,
+              "relative": 2.1442771535760002e-07
+            },
+            "fp64_vs_cpu": {
+              "index": 6806,
+              "max_abs": 0.02196425199508667,
+              "reference_peak": 11.810416221618652,
+              "relative": 0.007534581591356789
+            },
+            "fp64_vs_gpu": {
+              "index": 9886,
+              "max_abs": 0.030339956283569336,
+              "reference_peak": 11.810416221618652,
+              "relative": 0.004812601978957847
+            },
+            "fp64_vs_gpu_f32acc": {
+              "index": 7060,
+              "max_abs": 0.0007331371307373047,
+              "reference_peak": 11.810416221618652,
+              "relative": 0.00021401580372145426
+            },
+            "fp64_vs_gpu_single": {
+              "index": 20466,
+              "max_abs": 0.012165039777755737,
+              "reference_peak": 11.810416221618652,
+              "relative": 0.0045462689212697515
+            },
+            "gpu_batch_vs_single": {
+              "index": 3065,
+              "max_abs": 0.033202409744262695,
+              "reference_peak": 11.796875,
+              "relative": 0.006604576457908425
+            },
+            "gpu_input_change": {
+              "index": 368,
+              "max_abs": 0.029296875,
+              "reference_peak": 11.796875,
+              "relative": 0.007755028771185192
+            },
+            "row": 0,
+            "weight_type": "q4_K"
+          },
+          "blk.26.ffn_up.weight": {
+            "channel": 21607,
+            "channel_cpu": -12.166460037231445,
+            "channel_gpu": -12.109375,
+            "channel_gpu_f32acc": -12.15639877319336,
+            "channel_gpu_own_input": -12.140625,
+            "channel_reference": -12.15650463104248,
+            "cpu_rhs": "q8_K",
+            "cpu_vs_gpu": {
+              "index": 21607,
+              "max_abs": 0.05708503723144531,
+              "reference_peak": 12.166460037231445,
+              "relative": 0.011096613973983463
+            },
+            "cpu_vs_packed_dot": {
+              "index": 21607,
+              "max_abs": 9.5367431640625e-07,
+              "reference_peak": 12.166460037231445,
+              "relative": 2.673974715248567e-07
+            },
+            "fp64_vs_cpu": {
+              "index": 3854,
+              "max_abs": 0.024327754974365234,
+              "reference_peak": 12.15650463104248,
+              "relative": 0.009853468831559964
+            },
+            "fp64_vs_gpu": {
+              "index": 21607,
+              "max_abs": 0.04712963104248047,
+              "reference_peak": 12.15650463104248,
+              "relative": 0.0050826255736013065
+            },
+            "fp64_vs_gpu_f32acc": {
+              "index": 5975,
+              "max_abs": 0.00057944655418396,
+              "reference_peak": 12.15650463104248,
+              "relative": 0.00027074906657641054
+            },
+            "fp64_vs_gpu_single": {
+              "index": 3944,
+              "max_abs": 0.013184979557991028,
+              "reference_peak": 12.15650463104248,
+              "relative": 0.005967363305595685
+            },
+            "gpu_batch_vs_single": {
+              "index": 21607,
+              "max_abs": 0.04455757141113281,
+              "reference_peak": 12.109375,
+              "relative": 0.007809443935060838
+            },
+            "gpu_input_change": {
+              "index": 21607,
+              "max_abs": 0.03125,
+              "reference_peak": 12.109375,
+              "relative": 0.009235218918114288
+            },
+            "row": 0,
+            "weight_type": "q4_K"
+          }
+        },
+        "row": 0,
+        "signals": {
+          "ffn_inp-26": {
+            "index": 4697,
+            "max_abs": 0.09461081027984619,
+            "reference_peak": 17363.404296875,
+            "relative": 0.00015507359126458125
+          },
+          "ffn_norm-26": {
+            "index": 124078,
+            "max_abs": 0.02700871229171753,
+            "reference_peak": 13.839861869812012,
+            "relative": 0.005275888284828269
+          },
+          "ffn_out-26": {
+            "index": 3388,
+            "max_abs": 0.25098419189453125,
+            "reference_peak": 19.28314971923828,
+            "relative": 0.018206699163063653
+          },
+          "ffn_swiglu-26": {
+            "index": 21607,
+            "max_abs": 0.259735107421875,
+            "reference_peak": 143.66981506347656,
+            "relative": 0.009879334022947219
+          }
+        }
+      }
+    },
+    "isolated": {
+      "19": {
+        "decode": 0.08820420503616333,
+        "prefill": 0.1327533721923828,
+        "relative": 0.00879323953163715
+      },
+      "20": {
+        "decode": 0.08672714233398438,
+        "prefill": 0.294921875,
+        "relative": 0.009545786239328854
+      },
+      "21": {
+        "decode": 0.07462310791015625,
+        "prefill": 0.1591796875,
+        "relative": 0.007729496523443891
+      },
+      "22": {
+        "decode": 0.08106040954589844,
+        "prefill": 0.12244415283203125,
+        "relative": 0.007664829012475052
+      },
+      "23": {
+        "decode": 0.080596923828125,
+        "prefill": 1.5078125,
+        "relative": 0.007398497742410386
+      },
+      "24": {
+        "decode": 0.0681304931640625,
+        "prefill": 0.13907623291015625,
+        "relative": 0.00743258011506705
+      },
+      "25": {
+        "decode": 0.07948750257492065,
+        "prefill": 0.24964189529418945,
+        "relative": 0.007735948213825191
+      },
+      "26": {
+        "decode": 0.10420608520507812,
+        "prefill": 0.27721405029296875,
+        "relative": 0.007419830721457273
+      }
+    },
+    "oracle_checks": 287,
+    "scores": {
+      "19": {
+        "all": {
+          "boundary": 1.494140625,
+          "calls": 41,
+          "different_ids": 0,
+          "heldout": 0.01448820797791162,
+          "logit": 0.5278013944625854,
+          "mean_top5": 0.9853658536585366,
+          "min_top5": 0.8,
+          "relative": 0.01946780439358097,
+          "targets": 32,
+          "trajectory": 0.000666563961342056
+        },
+        "decode_only": {
+          "boundary": 0.2805328369140625,
+          "calls": 41,
+          "different_ids": 1,
+          "heldout": 0.011160532925197435,
+          "logit": 0.38456153869628906,
+          "mean_top5": 0.9951219512195121,
+          "min_top5": 0.8,
+          "relative": 0.015135841843479533,
+          "targets": 32,
+          "trajectory": 0.00040871980082039496
+        },
+        "prefill_only": {
+          "boundary": 1.494140625,
+          "calls": 41,
+          "different_ids": 1,
+          "heldout": 0.030063060617450676,
+          "logit": 0.4031672477722168,
+          "mean_top5": 0.9853658536585364,
+          "min_top5": 0.8,
+          "relative": 0.01946780439358097,
+          "targets": 32,
+          "trajectory": 0.0011441592339023893
+        }
+      },
+      "20": {
+        "all": {
+          "boundary": 1.498046875,
+          "calls": 41,
+          "different_ids": 1,
+          "heldout": 0.04818822383573163,
+          "logit": 0.6134636402130127,
+          "mean_top5": 0.9902439024390243,
+          "min_top5": 0.8,
+          "relative": 0.01818503803613549,
+          "targets": 32,
+          "trajectory": 0.00028671978509815484
+        },
+        "decode_only": {
+          "boundary": 0.28391265869140625,
+          "calls": 41,
+          "different_ids": 1,
+          "heldout": 0.04724016860778071,
+          "logit": 0.50258469581604,
+          "mean_top5": 0.9902439024390243,
+          "min_top5": 0.8,
+          "relative": 0.014533485563522415,
+          "targets": 32,
+          "trajectory": 0.0007959429575670158
+        },
+        "prefill_only": {
+          "boundary": 1.498046875,
+          "calls": 41,
+          "different_ids": 1,
+          "heldout": 0.004511797482178733,
+          "logit": 0.44649314880371094,
+          "mean_top5": 1.0,
+          "min_top5": 1.0,
+          "relative": 0.01818503803613549,
+          "targets": 32,
+          "trajectory": 0.00212510844763338
+        }
+      },
+      "21": {
+        "all": {
+          "boundary": 1.744140625,
+          "calls": 41,
+          "different_ids": 0,
+          "heldout": 0.020644728382921314,
+          "logit": 0.43303489685058594,
+          "mean_top5": 0.9853658536585364,
+          "min_top5": 0.8,
+          "relative": 0.01679622631948688,
+          "targets": 32,
+          "trajectory": 0.0018558657709035395
+        },
+        "decode_only": {
+          "boundary": 0.2807655334472656,
+          "calls": 41,
+          "different_ids": 0,
+          "heldout": 0.01812769077368659,
+          "logit": 0.638866662979126,
+          "mean_top5": 0.9902439024390243,
+          "min_top5": 0.8,
+          "relative": 0.013932718056070197,
+          "targets": 32,
+          "trajectory": 0.001616448197960192
+        },
+        "prefill_only": {
+          "boundary": 1.744140625,
+          "calls": 41,
+          "different_ids": 0,
+          "heldout": 0.005322046702295877,
+          "logit": 0.4691152572631836,
+          "mean_top5": 0.9853658536585364,
+          "min_top5": 0.8,
+          "relative": 0.01679622631948688,
+          "targets": 32,
+          "trajectory": 0.0003469951191726597
+        }
+      },
+      "22": {
+        "all": {
+          "boundary": 1.798828125,
+          "calls": 41,
+          "different_ids": 1,
+          "heldout": 0.019621955783381287,
+          "logit": 0.3699831962585449,
+          "mean_top5": 0.9902439024390244,
+          "min_top5": 0.8,
+          "relative": 0.015473712234299785,
+          "targets": 32,
+          "trajectory": 0.00015408747257002165
+        },
+        "decode_only": {
+          "boundary": 0.318878173828125,
+          "calls": 41,
+          "different_ids": 1,
+          "heldout": 0.029070008333483346,
+          "logit": 0.4266335964202881,
+          "mean_top5": 0.9902439024390243,
+          "min_top5": 0.8,
+          "relative": 0.012566469104023575,
+          "targets": 32,
+          "trajectory": 0.0007400597280655858
+        },
+        "prefill_only": {
+          "boundary": 1.798828125,
+          "calls": 41,
+          "different_ids": 1,
+          "heldout": 0.03741165153977236,
+          "logit": 0.3524909019470215,
+          "mean_top5": 0.9951219512195121,
+          "min_top5": 0.8,
+          "relative": 0.015473712234299785,
+          "targets": 32,
+          "trajectory": 0.0015820170635698428
+        }
+      },
+      "23": {
+        "all": {
+          "boundary": 1.80078125,
+          "calls": 41,
+          "different_ids": 0,
+          "heldout": 0.042893060813380963,
+          "logit": 0.6392149925231934,
+          "mean_top5": 0.9707317073170731,
+          "min_top5": 0.8,
+          "relative": 0.014651349208623255,
+          "targets": 32,
+          "trajectory": 0.0003035370356990119
+        },
+        "decode_only": {
+          "boundary": 0.2227325439453125,
+          "calls": 41,
+          "different_ids": 1,
+          "heldout": 0.04251986908682712,
+          "logit": 0.46238183975219727,
+          "mean_top5": 0.9853658536585364,
+          "min_top5": 0.8,
+          "relative": 0.01142373901912933,
+          "targets": 32,
+          "trajectory": 0.0020778298174543466
+        },
+        "prefill_only": {
+          "boundary": 1.80078125,
+          "calls": 41,
+          "different_ids": 0,
+          "heldout": 0.0033835150934199945,
+          "logit": 0.44701719284057617,
+          "mean_top5": 0.9951219512195121,
+          "min_top5": 0.8,
+          "relative": 0.014651349208623255,
+          "targets": 32,
+          "trajectory": 0.0011530965597585253
+        }
+      },
+      "24": {
+        "all": {
+          "boundary": 0.4282379150390625,
+          "calls": 41,
+          "different_ids": 1,
+          "heldout": 0.04010650226261979,
+          "logit": 0.5328888893127441,
+          "mean_top5": 0.9804878048780487,
+          "min_top5": 0.8,
+          "relative": 0.012584996831813992,
+          "targets": 32,
+          "trajectory": 0.00047145896579241773
+        },
+        "decode_only": {
+          "boundary": 0.1665191650390625,
+          "calls": 41,
+          "different_ids": 1,
+          "heldout": 0.0003114365686471801,
+          "logit": 0.5185556411743164,
+          "mean_top5": 0.9951219512195121,
+          "min_top5": 0.8,
+          "relative": 0.010400857742594048,
+          "targets": 32,
+          "trajectory": 0.001535556152594811
+        },
+        "prefill_only": {
+          "boundary": 0.4282379150390625,
+          "calls": 41,
+          "different_ids": 0,
+          "heldout": 0.02373024296865647,
+          "logit": 0.43081092834472656,
+          "mean_top5": 0.9902439024390243,
+          "min_top5": 0.8,
+          "relative": 0.012584996831813992,
+          "targets": 32,
+          "trajectory": 0.0022520077084154004
+        }
+      },
+      "25": {
+        "all": {
+          "boundary": 0.36292266845703125,
+          "calls": 41,
+          "different_ids": 1,
+          "heldout": 0.00816402732604026,
+          "logit": 0.5204639434814453,
+          "mean_top5": 0.9902439024390243,
+          "min_top5": 0.8,
+          "relative": 0.010378155758987396,
+          "targets": 32,
+          "trajectory": 0.0010688707051534352
+        },
+        "decode_only": {
+          "boundary": 0.173583984375,
+          "calls": 41,
+          "different_ids": 0,
+          "heldout": 0.013017418242584672,
+          "logit": 0.6878225803375244,
+          "mean_top5": 0.9902439024390243,
+          "min_top5": 0.8,
+          "relative": 0.009027526015732222,
+          "targets": 32,
+          "trajectory": 0.00088514229382376
+        },
+        "prefill_only": {
+          "boundary": 0.36292266845703125,
+          "calls": 41,
+          "different_ids": 1,
+          "heldout": 0.01364461765764583,
+          "logit": 0.5364770889282227,
+          "mean_top5": 0.9902439024390243,
+          "min_top5": 0.8,
+          "relative": 0.010378155758987396,
+          "targets": 32,
+          "trajectory": 0.0028765303101941737
+        }
+      },
+      "26": {
+        "all": {
+          "boundary": 0.27721405029296875,
+          "calls": 41,
+          "different_ids": 0,
+          "heldout": 0.004893110163966862,
+          "logit": 0.35600531101226807,
+          "mean_top5": 0.9951219512195121,
+          "min_top5": 0.8,
+          "relative": 0.007419830721457273,
+          "targets": 32,
+          "trajectory": 0.00020561235031306998
+        },
+        "decode_only": {
+          "boundary": 0.10420608520507812,
+          "calls": 41,
+          "different_ids": 0,
+          "heldout": 0.004156497319598002,
+          "logit": 0.41396665573120117,
+          "mean_top5": 0.9951219512195121,
+          "min_top5": 0.8,
+          "relative": 0.006318612794622912,
+          "targets": 32,
+          "trajectory": 0.0037022154853716357
+        },
+        "prefill_only": {
+          "boundary": 0.27721405029296875,
+          "calls": 41,
+          "different_ids": 0,
+          "heldout": 0.01564659017854573,
+          "logit": 0.4473562240600586,
+          "mean_top5": 0.9951219512195121,
+          "min_top5": 0.8,
+          "relative": 0.007419830721457273,
+          "targets": 32,
+          "trajectory": 0.0004730180651910511
+        }
+      }
+    },
+    "tails": {
+      "19": {
+        "decode": 0.2805328369140625,
+        "prefill": 1.494140625,
+        "relative": 0.01946780439358097
+      },
+      "20": {
+        "decode": 0.28391265869140625,
+        "prefill": 1.498046875,
+        "relative": 0.01818503803613549
+      },
+      "21": {
+        "decode": 0.2807655334472656,
+        "prefill": 1.744140625,
+        "relative": 0.01679622631948688
+      },
+      "22": {
+        "decode": 0.318878173828125,
+        "prefill": 1.798828125,
+        "relative": 0.015473712234299785
+      },
+      "23": {
+        "decode": 0.2227325439453125,
+        "prefill": 1.80078125,
+        "relative": 0.014651349208623255
+      },
+      "24": {
+        "decode": 0.1665191650390625,
+        "prefill": 0.4282379150390625,
+        "relative": 0.012584996831813992
+      },
+      "25": {
+        "decode": 0.173583984375,
+        "prefill": 0.36292266845703125,
+        "relative": 0.010378155758987396
+      },
+      "26": {
+        "decode": 0.10420608520507812,
+        "prefill": 0.27721405029296875,
+        "relative": 0.007419830721457273
+      }
+    }
+  },
+  "prefix_interventions": {
+    "12": {
+      "boundary": 7.66015625,
+      "relative": 0.024521901991793556
+    },
+    "19": {
+      "boundary": 1.494140625,
+      "relative": 0.01946780439358097
+    },
+    "22": {
+      "boundary": 1.798828125,
+      "relative": 0.015473712234299785
+    },
+    "24": {
+      "boundary": 0.4282379150390625,
+      "relative": 0.012584996831813992
+    },
+    "6": {
+      "boundary": 15.466796875,
+      "relative": 0.029690721231398466
+    },
+    "7": {
+      "boundary": 8.443359375,
+      "relative": 0.029073356034186284
+    }
+  },
+  "replay": {
+    "blk.0.attn_q.weight": {
+      "channel": 0,
+      "channel_cpu": 0.04965880513191223,
+      "channel_gpu": 0.0464630126953125,
+      "channel_gpu_f32acc": 0.04710805416107178,
+      "channel_gpu_own_input": 0.0464630126953125,
+      "channel_reference": 0.047177545726299286,
+      "cpu_rhs": "q8_K",
+      "cpu_vs_gpu": {
+        "index": 183,
+        "max_abs": 0.010850012302398682,
+        "reference_peak": 3.081515073776245,
+        "relative": 0.004734886151059758
+      },
+      "cpu_vs_packed_dot": {
+        "index": 2817,
+        "max_abs": 7.152557373046875e-07,
+        "reference_peak": 3.081515073776245,
+        "relative": 1.781709237861235e-07
+      },
+      "fp64_vs_cpu": {
+        "index": 183,
+        "max_abs": 0.008825153112411499,
+        "reference_peak": 3.0778205394744873,
+        "relative": 0.004214557018599827
+      },
+      "fp64_vs_gpu": {
+        "index": 2880,
+        "max_abs": 0.005066633224487305,
+        "reference_peak": 3.0778205394744873,
+        "relative": 0.0020509643552712228
+      },
+      "fp64_vs_gpu_f32acc": {
+        "index": 176,
+        "max_abs": 0.00031554698944091797,
+        "reference_peak": 3.0778205394744873,
+        "relative": 0.0001662421736096359
+      },
+      "fp64_vs_gpu_single": {
+        "index": 427,
+        "max_abs": 0.006583541631698608,
+        "reference_peak": 3.0778205394744873,
+        "relative": 0.003229272651605192
+      },
+      "gpu_batch_vs_single": {
+        "index": 729,
+        "max_abs": 0.007507920265197754,
+        "reference_peak": 3.07275390625,
+        "relative": 0.003823258035961863
+      },
+      "gpu_input_change": {
+        "index": 0,
+        "max_abs": 0.0,
+        "reference_peak": 3.07275390625,
+        "relative": 0.0
+      },
+      "row": 1,
+      "weight_type": "q4_K"
+    },
+    "blk.5.ffn_down.weight": {
+      "channel": 3094,
+      "channel_cpu": -14719.462890625,
+      "channel_gpu": -14719.7138671875,
+      "channel_gpu_f32acc": -14719.7138671875,
+      "channel_gpu_own_input": -14557.2548828125,
+      "channel_reference": -14719.1328125,
+      "cpu_rhs": "q8_K",
+      "cpu_vs_gpu": {
+        "index": 1307,
+        "max_abs": 0.4140625,
+        "reference_peak": 14719.462890625,
+        "relative": 0.00016829456967753565
+      },
+      "cpu_vs_packed_dot": {
+        "index": 1307,
+        "max_abs": 0.0048828125,
+        "reference_peak": 14719.462890625,
+        "relative": 5.056633468278065e-07
+      },
+      "fp64_vs_cpu": {
+        "index": 4675,
+        "max_abs": 0.4052734375,
+        "reference_peak": 14719.1328125,
+        "relative": 0.00018681840908060072
+      },
+      "fp64_vs_gpu": {
+        "index": 4675,
+        "max_abs": 0.58203125,
+        "reference_peak": 14719.1328125,
+        "relative": 8.999704066754881e-05
+      },
+      "fp64_vs_gpu_f32acc": {
+        "index": 4675,
+        "max_abs": 0.58203125,
+        "reference_peak": 14719.1328125,
+        "relative": 8.999704066754881e-05
+      },
+      "fp64_vs_gpu_single": {
+        "index": 1307,
+        "max_abs": 0.0009765625,
+        "reference_peak": 14719.1328125,
+        "relative": 7.758821187847909e-08
+      },
+      "gpu_batch_vs_single": {
+        "index": 4675,
+        "max_abs": 0.5810546875,
+        "reference_peak": 14719.7138671875,
+        "relative": 8.997703373667313e-05
+      },
+      "gpu_input_change": {
+        "index": 3094,
+        "max_abs": 162.458984375,
+        "reference_peak": 14719.7138671875,
+        "relative": 0.010937746655364974
+      },
+      "row": 1,
+      "weight_type": "q6_K"
+    },
+    "blk.5.ffn_gate.weight": {
+      "channel": 10445,
+      "channel_cpu": 76.12273406982422,
+      "channel_gpu": 75.9375,
+      "channel_gpu_f32acc": 76.13772583007812,
+      "channel_gpu_own_input": 75.875,
+      "channel_reference": 76.1391830444336,
+      "cpu_rhs": "q8_K",
+      "cpu_vs_gpu": {
+        "index": 11628,
+        "max_abs": 0.29599905014038086,
+        "reference_peak": 76.12273406982422,
+        "relative": 0.011249558787567494
+      },
+      "cpu_vs_packed_dot": {
+        "index": 7105,
+        "max_abs": 3.814697265625e-06,
+        "reference_peak": 76.12273406982422,
+        "relative": 1.4680101127988973e-07
+      },
+      "fp64_vs_cpu": {
+        "index": 11628,
+        "max_abs": 0.26603078842163086,
+        "reference_peak": 76.1391830444336,
+        "relative": 0.009716648274676082
+      },
+      "fp64_vs_gpu": {
+        "index": 10445,
+        "max_abs": 0.20168304443359375,
+        "reference_peak": 76.1391830444336,
+        "relative": 0.005452376306516926
+      },
+      "fp64_vs_gpu_f32acc": {
+        "index": 10801,
+        "max_abs": 0.0033111572265625,
+        "reference_peak": 76.1391830444336,
+        "relative": 0.00016350748741726762
+      },
+      "fp64_vs_gpu_single": {
+        "index": 26802,
+        "max_abs": 0.09462904930114746,
+        "reference_peak": 76.1391830444336,
+        "relative": 0.0038884565348733155
+      },
+      "gpu_batch_vs_single": {
+        "index": 3805,
+        "max_abs": 0.1700439453125,
+        "reference_peak": 75.9375,
+        "relative": 0.007034276540021256
+      },
+      "gpu_input_change": {
+        "index": 738,
+        "max_abs": 0.2421875,
+        "reference_peak": 75.9375,
+        "relative": 0.009309647542901792
+      },
+      "row": 1,
+      "weight_type": "q4_K"
+    },
+    "blk.5.ffn_up.weight": {
+      "channel": 10445,
+      "channel_cpu": 157.7583770751953,
+      "channel_gpu": 156.0,
+      "channel_gpu_f32acc": 157.74160766601562,
+      "channel_gpu_own_input": 156.5,
+      "channel_reference": 157.75233459472656,
+      "cpu_rhs": "q8_K",
+      "cpu_vs_gpu": {
+        "index": 10445,
+        "max_abs": 1.7583770751953125,
+        "reference_peak": 157.7583770751953,
+        "relative": 0.030661794268753446
+      },
+      "cpu_vs_packed_dot": {
+        "index": 10445,
+        "max_abs": 1.52587890625e-05,
+        "reference_peak": 157.7583770751953,
+        "relative": 2.600120853398271e-07
+      },
+      "fp64_vs_cpu": {
+        "index": 38,
+        "max_abs": 0.1714320331811905,
+        "reference_peak": 157.75233459472656,
+        "relative": 0.029280372246938087
+      },
+      "fp64_vs_gpu": {
+        "index": 10445,
+        "max_abs": 1.7523345947265625,
+        "reference_peak": 157.75233459472656,
+        "relative": 0.009027915345600181
+      },
+      "fp64_vs_gpu_f32acc": {
+        "index": 10445,
+        "max_abs": 0.0107269287109375,
+        "reference_peak": 157.75233459472656,
+        "relative": 0.00016074036356551906
+      },
+      "fp64_vs_gpu_single": {
+        "index": 15483,
+        "max_abs": 0.07680606842041016,
+        "reference_peak": 157.75233459472656,
+        "relative": 0.010972022666617403
+      },
+      "gpu_batch_vs_single": {
+        "index": 10445,
+        "max_abs": 1.7017364501953125,
+        "reference_peak": 156.0,
+        "relative": 0.014174345626286883
+      },
+      "gpu_input_change": {
+        "index": 10445,
+        "max_abs": 0.5,
+        "reference_peak": 156.0,
+        "relative": 0.015385226810247734
+      },
+      "row": 1,
+      "weight_type": "q4_K"
+    }
+  },
+  "signals": {
+    "Qcur-0": {
+      "elements": 5120,
+      "index": 183,
+      "max_abs": 0.010850012302398682,
+      "op": "ADD",
+      "reference_peak": 15.16836166381836,
+      "relative": 0.002075137818833566
+    },
+    "attn_norm-0": {
+      "elements": 199680,
+      "index": 37143,
+      "max_abs": 4.76837158203125e-07,
+      "op": "MUL",
+      "reference_peak": 6.766650676727295,
+      "relative": 5.3009224284558886e-08
+    },
+    "embd": {
+      "elements": 5120,
+      "index": 0,
+      "max_abs": 0.0,
+      "op": "GET_ROWS",
+      "reference_peak": 0.08574986457824707,
+      "relative": 0.0
+    },
+    "ffn_inp-5": {
+      "elements": 5120,
+      "index": 4675,
+      "max_abs": 0.4500083923339844,
+      "op": "ADD",
+      "reference_peak": 17.477420806884766,
+      "relative": 0.02922181144373574
+    },
+    "ffn_out-5": {
+      "elements": 5120,
+      "index": 3094,
+      "max_abs": 162.2080078125,
+      "op": "MUL_MAT",
+      "reference_peak": 14719.462890625,
+      "relative": 0.010920079052942436
+    },
+    "ffn_swiglu-5": {
+      "elements": 1078272,
+      "index": 38093,
+      "max_abs": 134.5615234375,
+      "op": "GLU",
+      "reference_peak": 12008.9990234375,
+      "relative": 0.011225994644772136
+    }
+  },
+  "tokens": 39
+}

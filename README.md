@@ -15,6 +15,7 @@ Concord is a distributed inference engine for running a chosen language model ac
 | [M4 desktop results](docs/m4.md) | Review Vulkan placement and mixed-backend failures |
 | [M4 laptop results and desktop handoff](docs/m4-laptop.md) | Review CUDA qualification, AC/battery measurements and remaining physical tests |
 | [M4 32B capacity trial](docs/m4-capacity.md) | Rebuild workers and run the pinned large-model controls |
+| [M4 kernel and layer diagnostics](docs/m4-drift.md) | Reproduce the offline 32B CPU and GPU comparisons |
 | [M4 two-machine test](docs/m4-physical.md) | Pair the desktop and laptop and test both GPU orders |
 | [Backend decision](docs/m0-backend.md) | Review dependency pins, operator scope and selective-loading patch points |
 | [Engineering specification](docs/specification.md) | Understand scope, invariants, placement, resource policy and interfaces |
