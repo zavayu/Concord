@@ -11,6 +11,28 @@ using Floats = std::vector<float>;
 using Tokens = std::vector<llama_token>;
 using Rows = std::map<int, Floats>;
 
+inline ggml_backend_dev_t discrete_vulkan() {
+    ggml_backend_dev_t selected = nullptr;
+    for (size_t i = 0; i < ggml_backend_dev_count(); ++i) {
+        auto dev = ggml_backend_dev_get(i);
+        auto reg = ggml_backend_dev_backend_reg(dev);
+        if (std::strcmp(ggml_backend_reg_name(reg), "Vulkan") ||
+            ggml_backend_dev_type(dev) != GGML_BACKEND_DEVICE_TYPE_GPU)
+            continue;
+        check(!selected, "ambiguous discrete Vulkan devices");
+        selected = dev;
+    }
+    check(selected, "no discrete Vulkan device");
+    return selected;
+}
+
+inline ggml_backend_buffer_type_t storage(const ggml_tensor *t) {
+    while (t->view_src)
+        t = t->view_src;
+    check(t->buffer != nullptr, "missing buffer");
+    return ggml_backend_buffer_get_type(t->buffer);
+}
+
 inline llama_token greedy(const Floats &scores) {
     check(scores.size() == vocab, "expected projected logits");
     return int(std::max_element(scores.begin(), scores.end()) - scores.begin());
@@ -18,11 +40,27 @@ inline llama_token greedy(const Floats &scores) {
 
 // Callback for a monolithic reference. Save all positions at the requested cuts.
 struct Trace {
+    ggml_backend_buffer_type_t required = nullptr;
+    std::map<std::string, size_t> operations;
+    std::string misplaced;
     std::set<int> cuts;
     Rows rows;
     bool failed = false;
     static bool observe(ggml_tensor *t, bool ask, void *opaque) noexcept {
         auto &trace = *static_cast<Trace *>(opaque);
+        if (ask && trace.required && t->op != GGML_OP_NONE && t->op != GGML_OP_VIEW &&
+            t->op != GGML_OP_TRANSPOSE && t->op != GGML_OP_RESHAPE && t->op != GGML_OP_PERMUTE) {
+            try {
+                auto type = storage(t);
+                const auto key =
+                    std::string(ggml_backend_buft_name(type)) + "/" + ggml_op_name(t->op);
+                ++trace.operations[key];
+                if (type != trace.required && trace.misplaced.empty())
+                    trace.misplaced = key + "/" + t->name;
+            } catch (...) {
+                trace.failed = true;
+            }
+        }
         if (std::strncmp(t->name, "l_out-", 6) != 0)
             return false;
         int cut = std::atoi(t->name + 6) + 1;
@@ -51,14 +89,25 @@ class Stage {
                                                                             llama_batch_ext_free};
     int position = 0;
     const size_t cap;
+    ggml_backend_dev_t devices[2] = {};
+    llama_model_tensor_buft_override overrides[2] = {};
+    Trace audit;
+    Trace *observer = nullptr;
     void account() {
         size_t weights = 0, kv = 0, compute = 0;
         for (auto &[buft, m] : llama_get_memory_breakdown(ctx.get())) {
+            if (devices[0]) {
+                telemetry["pools"][ggml_backend_buft_name(buft)] = {
+                    {"weights", m.model}, {"kv", m.context}, {"compute", m.compute}};
+                check((!m.model && !m.context) || buft == observer->required,
+                      "off-device model or KV");
+            }
             weights += m.model;
             kv += m.context;
             compute += m.compute;
         }
-        telemetry["allocated_cpu"] = {{"weights", weights}, {"kv", kv}, {"compute", compute}};
+        telemetry[devices[0] ? "allocated_total" : "allocated_cpu"] = {
+            {"weights", weights}, {"kv", kv}, {"compute", compute}};
         check(weights >= telemetry.at("estimated_weights").get<size_t>() &&
                   weights <= telemetry.at("estimated_weights").get<size_t>() + MiB,
               "unexpected weight allocation");
@@ -70,13 +119,15 @@ class Stage {
   public:
     json telemetry;
     Stage(const std::string &path, Range span, size_t budget, Trace *trace = nullptr,
-          decltype(&llama_init_from_model) allocate = llama_init_from_model)
+          decltype(&llama_init_from_model) allocate = llama_init_from_model,
+          ggml_backend_dev_t device = nullptr)
         : r(span), cap(budget) {
         const auto expected = inspect(path, r);
         const size_t weights = bytes_of(expected), kv = (r.end - r.first) * MiB;
         // CPU admission allowance for context, vocab, buffers and runtime metadata.
         const size_t estimate = weights + kv + 96 * MiB;
-        check(estimate <= cap, "estimated CPU bytes exceed cap");
+        check(estimate <= cap,
+              device ? "estimated device bytes exceed cap" : "estimated CPU bytes exceed cap");
         telemetry = {{"begin", r.first},
                      {"end", r.end},
                      {"input", r.input()},
@@ -84,10 +135,23 @@ class Stage {
                      {"mapped_model_bytes", 0},
                      {"estimated_weights", weights},
                      {"estimated_kv", kv},
-                     {"estimated_cpu", estimate},
+                     {device ? "estimated_device" : "estimated_cpu", estimate},
                      {"budget", cap}};
         auto mp = llama_model_default_params();
+        devices[0] = device;
+        mp.devices = devices;
         mp.n_gpu_layers = 0;
+        if (device) {
+            observer = trace ? trace : &audit;
+            observer->required = ggml_backend_dev_buffer_type(device);
+            mp.n_gpu_layers = blocks + 1;
+            mp.split_mode = LLAMA_SPLIT_MODE_NONE;
+            mp.main_gpu = 0;
+            overrides[0] = {"^token_embd[.]weight$", observer->required};
+            mp.tensor_buft_overrides = overrides;
+            telemetry["device"] = ggml_backend_dev_description(device);
+            telemetry["backend"] = ggml_backend_dev_name(device);
+        }
         mp.load_mode = LLAMA_LOAD_MODE_NONE;
         mp.lazy_mode = LLAMA_LAZY_MODE_OFF;
         mp.check_tensors = true;
@@ -99,6 +163,9 @@ class Stage {
         model.reset(llama_model_load_from_file(path.c_str(), mp));
         check(bool(model), "weight allocation or load failed");
         telemetry["weights"] = audit_weights(model.get(), expected);
+        if (device)
+            for (auto &[name, t] : llama_internal_get_tensor_map(model.get()))
+                check(storage(t) == observer->required, "off-device weight: " + name);
         auto cp = llama_context_default_params();
         cp.n_ctx = window;
         cp.n_batch = cp.n_ubatch = 512;
@@ -107,9 +174,11 @@ class Stage {
         cp.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_DISABLED;
         cp.embeddings = !r.head();
         cp.pooling_type = LLAMA_POOLING_TYPE_NONE;
-        if (trace) {
+        if (!device)
+            observer = trace;
+        if (observer) {
             cp.cb_eval = Trace::observe;
-            cp.cb_eval_user_data = trace;
+            cp.cb_eval_user_data = observer;
         }
         ctx.reset(allocate(model.get(), cp));
         check(bool(ctx), "context allocation failed");
@@ -167,12 +236,21 @@ class Stage {
         }
         check(llama_process(ctx.get(), LLAMA_PROCESS_TYPE_DECODE, batch.get()) == 0,
               "forward pass failed");
+        if (devices[0]) {
+            check(!observer->failed && !observer->operations.empty(),
+                  "missing Vulkan operation audit");
+            check(observer->misplaced.empty(), "unexpected fallback: " + observer->misplaced);
+            telemetry["operations"] = observer->operations;
+        }
         const float *p =
             r.head() ? llama_get_logits_ith(ctx.get(), -1) : llama_get_embeddings(ctx.get());
         check(p != nullptr, "missing output");
         Floats result(p, p + (r.head() ? vocab : rows * width));
         if (!position) {
             telemetry["kv"] = audit_kv(ctx.get(), r);
+            if (devices[0])
+                for (auto *t : llama_memory_get_tensors(llama_get_memory(ctx.get())))
+                    check(storage(t) == observer->required, "off-device KV");
             account();
         }
         position += int(rows);

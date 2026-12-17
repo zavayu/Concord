@@ -42,13 +42,14 @@ struct Session {
         if (f.op != Tokenize && f.op != Chat && f.op != Piece && f.op != Forward &&
             f.op != Transfer)
             shape(0, 0, 0);
-        if (f.op != Load && f.op != Inspect)
+        if (f.op != Load && f.op != LoadVulkan && f.op != Inspect)
             check(!f.first && !f.end && !f.aux, "reserved");
         switch (f.op) {
         case Hello:
             f.aux = capacity;
             break;
         case Inspect:
+        case LoadVulkan:
         case Load: {
             check(!stage && f.first < f.end && f.end <= blocks && f.aux >= 1 && f.aux <= 2, "plan");
             span = {int(f.first), int(f.end)};
@@ -57,8 +58,11 @@ struct Session {
             if (f.op == Inspect)
                 f.aux = bytes_of(inspect(path, span));
             else {
-                stage = std::make_unique<Stage>(path, span, 1024 * MiB);
-                f.aux = stage->telemetry.at("estimated_cpu").get<size_t>();
+                auto dev = f.op == LoadVulkan ? discrete_vulkan() : nullptr;
+                stage = std::make_unique<Stage>(path, span, 1024 * MiB, nullptr,
+                                                llama_init_from_model, dev);
+                f.aux =
+                    stage->telemetry.at(dev ? "estimated_device" : "estimated_cpu").get<size_t>();
             }
             break;
         }

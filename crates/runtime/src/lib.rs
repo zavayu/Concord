@@ -59,6 +59,7 @@ impl Backend {
 }
 pub struct Session {
     backend: Option<Backend>,
+    device: Device,
     generation: u64,
     request: u64,
     sequence: u64,
@@ -77,6 +78,11 @@ pub enum Model {
     Qwen = 1,
     Tied = 2,
 }
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Device {
+    Cpu,
+    Vulkan,
+}
 impl Session {
     #[cfg(feature = "fault-tests")]
     pub fn test_kill(&mut self) -> io::Result<()> {
@@ -86,9 +92,17 @@ impl Session {
         }
     }
     pub fn worker() -> io::Result<Self> {
-        let cmd =
-            Command::new(native().join(format!("concord-worker{}", std::env::consts::EXE_SUFFIX)));
-        Self::start(Backend::Worker(process::Process::start(cmd)?))
+        Self::worker_for(Device::Cpu)
+    }
+    pub fn worker_for(device: Device) -> io::Result<Self> {
+        let dir = match device {
+            Device::Cpu => native(),
+            Device::Vulkan => PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/m4"),
+        };
+        let cmd = Command::new(dir.join(format!("concord-worker{}", std::env::consts::EXE_SUFFIX)));
+        let mut session = Self::start(Backend::Worker(process::Process::start(cmd)?))?;
+        session.device = device;
+        Ok(session)
     }
     pub fn direct_benchmark() -> io::Result<Self> {
         Self::start(Backend::Direct(direct::Direct::new()?))
@@ -96,6 +110,7 @@ impl Session {
     fn start(b: Backend) -> io::Result<Self> {
         let mut s = Self {
             backend: Some(b),
+            device: Device::Cpu,
             generation: NEXT.fetch_add(1, Ordering::Relaxed),
             request: 1,
             sequence: 0,
@@ -185,7 +200,7 @@ impl Session {
         }
         let valid = match op {
             1 => aux == CAP as u64,
-            2 | 3 => aux > 0 && aux <= 1 << 30,
+            2 | 3 | 12 => aux > 0 && aux <= 1 << 30,
             4 | 10 => aux == 0 && t == 1 && (1..=2048).contains(&r) && c == 1 && n == 4 * r,
             11 => aux <= 1 && t == 3 && r == 1 && c == n && n <= 512,
             5 => {
@@ -201,7 +216,7 @@ impl Session {
             9 => aux == 0 && f[5..9] == sent[5..9],
             _ => false,
         };
-        if !valid || (matches!(op,1..=3|6..=8) && [t, r, c, n] != [0; 4]) {
+        if !valid || (matches!(op,1..=3|6..=8|12) && [t, r, c, n] != [0; 4]) {
             return Err(bad("reply dimensions"));
         }
         let mut data = vec![0; n as usize];
@@ -228,7 +243,11 @@ impl Session {
         Ok(self.command(2, [0; 3], &[], [first, end, model as u64])?.0)
     }
     pub fn load(&mut self, model: Model, first: u64, end: u64) -> io::Result<u64> {
-        let bytes = self.command(3, [0; 3], &[], [first, end, model as u64])?.0;
+        let op = match self.device {
+            Device::Cpu => 3,
+            Device::Vulkan => 12,
+        };
+        let bytes = self.command(op, [0; 3], &[], [first, end, model as u64])?.0;
         self.span = Some((first, end));
         self.position = 0;
         Ok(bytes)

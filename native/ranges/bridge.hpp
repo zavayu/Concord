@@ -19,7 +19,8 @@ enum Op : uint64_t {
     Shutdown,
     Transfer,
     Chat,
-    Piece
+    Piece,
+    LoadVulkan
 };
 #ifdef _WIN32
 #ifdef CONCORD_EXPORT

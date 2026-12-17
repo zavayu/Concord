@@ -281,6 +281,8 @@ static json exercise() {
             {"middle", middle.telemetry}};
 }
 
+#include "accelerator.hpp"
+
 static int number(const char *arg) {
     std::string value(arg);
     check(!value.empty() && value.find_first_not_of("0123456789") == std::string::npos,
@@ -298,7 +300,10 @@ int main(int argc, char **argv) {
             nullptr);
         llama_backend_init();
         json result;
-        if (argc == 2 && std::string(argv[1]) == "exercise")
+        if (argc == 3 &&
+            (std::string(argv[1]) == "calibrate" || std::string(argv[1]) == "accelerate"))
+            result = accelerate(argv[2], std::string(argv[1]) == "calibrate");
+        else if (argc == 2 && std::string(argv[1]) == "exercise")
             result = exercise();
         else if (argc == 6 && std::string(argv[1]) == "probe")
             result = probe(argv[2], {number(argv[3]), number(argv[4])}, number(argv[5]) * MiB);
