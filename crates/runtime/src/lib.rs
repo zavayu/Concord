@@ -78,6 +78,13 @@ pub enum Model {
     Tied = 2,
 }
 impl Session {
+    #[cfg(feature = "fault-tests")]
+    pub fn test_kill(&mut self) -> io::Result<()> {
+        match &mut self.backend {
+            Some(Backend::Worker(p)) => p.test_kill(),
+            _ => Err(bad("no worker")),
+        }
+    }
     pub fn worker() -> io::Result<Self> {
         let cmd =
             Command::new(native().join(format!("concord-worker{}", std::env::consts::EXE_SUFFIX)));

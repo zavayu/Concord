@@ -15,6 +15,12 @@ pub struct Process {
     reaped: bool,
 }
 impl Process {
+    #[cfg(feature = "fault-tests")]
+    pub fn test_kill(&mut self) -> io::Result<()> {
+        self.child.kill()?;
+        self.child.wait()?;
+        Ok(())
+    }
     pub fn start(mut cmd: Command) -> io::Result<Self> {
         let slot = Mapping::new()?;
         cmd.current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
