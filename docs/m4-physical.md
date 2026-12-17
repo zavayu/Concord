@@ -1,6 +1,27 @@
 # M4 two-machine qualification
 
-The desktop CPU golden check passed and the Vulkan rerun reproduced all 141 saved comparisons, including 14 Vulkan-to-CPU exclusions. The laptop checkpoint is documented in [M4 CUDA](m4-laptop.md). Physical results and larger-model capacity are still pending.
+The desktop CPU golden check passed and the Vulkan rerun reproduced all 141 saved comparisons, including 14 Vulkan-to-CPU exclusions. The laptop checkpoint is documented in [M4 CUDA](m4-laptop.md). Both physical orders ran successfully on 2026-12-17. Larger-model capacity remains open.
+
+## Physical results
+
+Run `python benchmarks/m4-physical/report.py` to recompute all 94 decisions, validate coordinator summaries and reproduce timings from the [desktop capture](../benchmarks/m4-physical/desktop.jsonl) and [single Vulkan control](../benchmarks/m4-physical/single.json).
+
+| Pipeline | Ocean passed | Shared passed | Long passed | Selected cut |
+|---|---:|---:|---:|---:|
+| Vulkan → CUDA | 6/23 | 8/23 | 1/1 | 14 |
+| CUDA → Vulkan | 23/23 | 18/23 | 1/1 | 12 |
+
+Frozen rules rejected 37 comparisons. At Vulkan → CUDA cut 12, ocean held-out loss delta was 0.02278 against a 0.015 ceiling. Long passed there but could not qualify that Qwen cut alone. The reverse order passed every ocean cut, with five held-out loss failures on shared. Session grants expire when peers exit.
+
+| Pipeline | Desktop first token | Desktop total | Desktop decode tokens/s | Laptop coordinator total |
+|---|---:|---:|---:|---:|
+| Desktop Vulkan alone | 1.461 s | 1.612 s | 204.6 | — |
+| Vulkan → CUDA | 3.148 s | 3.665 s | 60.0 | 3.708 s |
+| CUDA → Vulkan | 3.261 s | 3.681 s | 73.8 | 3.622 s |
+
+All runs used the same 39-token prompt and generated 32 tokens. Decode rate uses the 31 intervals after the first token. First-token time includes setup. The desktop measured a 3.046 ms median ping and 14.682 ms for an acknowledged 64 KiB upload. Each split transferred 250,880 activation bytes. The laptop returned overall timings and output digests. Its first-token times and reverse probe remain in its local capture.
+
+Changing coordinators preserved the token and text digest for each order. The two orders produced different digests. The desktop alone won this single sample. Cuts were chosen for proximity to the midpoint without a timing sweep. These fixtures fit on either GPU, leaving combined capacity untested.
 
 ## Run
 

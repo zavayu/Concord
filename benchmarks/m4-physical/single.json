@@ -1,0 +1,22 @@
+{
+  "control_bytes": 0,
+  "elapsed_us": 1612390,
+  "first_us": 1460871,
+  "generated": 32,
+  "init_control_bytes": 0,
+  "prompt_tokens": 39,
+  "stages": [
+    {
+      "activation_in": 0,
+      "activation_out": 0,
+      "begin": 0,
+      "calls": 32,
+      "data_headers": 0,
+      "end": 24,
+      "estimated_cpu": 0,
+      "estimated_device": 611281408,
+      "pool": "Vulkan",
+      "positions": 70
+    }
+  ]
+}
