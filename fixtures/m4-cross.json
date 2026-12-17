@@ -1,0 +1,66 @@
+{
+  "vg": {
+    "ocean": {
+      "boundary": 14,
+      "relative": 0.18,
+      "logit": 0.9,
+      "trajectory": 0.006,
+      "heldout": 0.015,
+      "mean_top5": 0.96,
+      "min_top5": 0.6,
+      "different_ids": 3
+    },
+    "shared": {
+      "boundary": 17,
+      "relative": 0.2,
+      "logit": 1.1,
+      "trajectory": 0.002,
+      "heldout": 0.09,
+      "mean_top5": 0.95,
+      "min_top5": 0.6,
+      "different_ids": 2
+    },
+    "long": {
+      "boundary": 14,
+      "relative": 0.1,
+      "logit": 0.9,
+      "trajectory": 0.002,
+      "heldout": 0.06,
+      "mean_top5": 0.95,
+      "min_top5": 0.6,
+      "different_ids": 5
+    }
+  },
+  "gv": {
+    "ocean": {
+      "boundary": 5,
+      "relative": 0.13,
+      "logit": 1.4,
+      "trajectory": 0.01,
+      "heldout": 0.06,
+      "mean_top5": 0.93,
+      "min_top5": 0.6,
+      "different_ids": 4
+    },
+    "shared": {
+      "boundary": 11,
+      "relative": 0.16,
+      "logit": 1.2,
+      "trajectory": 0.01,
+      "heldout": 0.07,
+      "mean_top5": 0.92,
+      "min_top5": 0.6,
+      "different_ids": 3
+    },
+    "long": {
+      "boundary": 5,
+      "relative": 0.08,
+      "logit": 1.1,
+      "trajectory": 0.005,
+      "heldout": 0.08,
+      "mean_top5": 0.94,
+      "min_top5": 0.6,
+      "different_ids": 6
+    }
+  }
+}
