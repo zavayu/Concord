@@ -20,10 +20,10 @@ mod linux;
 #[cfg(target_os = "linux")]
 use linux::Mapping;
 
-const CAP: usize = 2 << 20;
+const CAP: usize = 10 << 20;
 pub const WIDTH: usize = 896;
 type Frame = [u64; 12];
-const MAGIC: u64 = 0x434f4e430001;
+const MAGIC: u64 = 0x434f4e430002;
 static NEXT: AtomicU64 = AtomicU64::new(1);
 fn bad(msg: &'static str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, msg)
@@ -65,6 +65,8 @@ pub struct Session {
     sequence: u64,
     cancel: Cancel,
     pub timeout: Duration,
+    geometry: Geometry,
+    budget: u64,
     span: Option<(u64, u64)>,
     position: u64,
 }
@@ -77,6 +79,32 @@ pub enum Output {
 pub enum Model {
     Qwen = 1,
     Tied = 2,
+    Qwen32 = 3,
+}
+#[derive(Clone, Copy, Debug)]
+pub struct Geometry {
+    pub layers: u64,
+    pub width: usize,
+    pub vocab: u64,
+    pub kv_bytes_per_layer: u64,
+}
+impl Model {
+    pub const fn geometry(self) -> Geometry {
+        match self {
+            Self::Qwen | Self::Tied => Geometry {
+                layers: 24,
+                width: WIDTH,
+                vocab: 151936,
+                kv_bytes_per_layer: 1 << 20,
+            },
+            Self::Qwen32 => Geometry {
+                layers: 64,
+                width: 5120,
+                vocab: 152064,
+                kv_bytes_per_layer: 8 << 20,
+            },
+        }
+    }
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Device {
@@ -118,6 +146,8 @@ impl Session {
             sequence: 0,
             cancel: Cancel::default(),
             timeout: Duration::from_secs(60),
+            geometry: Model::Qwen.geometry(),
+            budget: 1 << 30,
             span: None,
             position: 0,
         };
@@ -200,23 +230,35 @@ impl Session {
         if f[..4] != sent[..4] || reply != op | 0x100 || f[9..11] != sent[9..11] || n > CAP as u64 {
             return Err(bad("stale or corrupt reply"));
         }
+        let g = self.geometry;
         let valid = match op {
             1 => aux == CAP as u64,
-            2 | 3 | 12 | 13 => aux > 0 && aux <= 1 << 30,
+            2 => {
+                aux > 0
+                    && aux
+                        <= if arg == Model::Qwen32 as u64 {
+                            32 << 30
+                        } else {
+                            1 << 30
+                        }
+            }
+            3 | 12 | 13 => aux > 0 && aux <= self.budget,
+            15 => aux == arg,
+            16 => self.span.is_some() && [t, r, c, n, aux] == [4, 1, 3, 24, 0],
             4 | 10 => aux == 0 && t == 1 && (1..=2048).contains(&r) && c == 1 && n == 4 * r,
             11 => aux <= 1 && t == 3 && r == 1 && c == n && n <= 512,
             14 => {
-                self.span.is_some_and(|(_, end)| end == 24)
-                    && [t, r, c, n] == [2, 1, 151936, 151936 * 4]
+                self.span.is_some_and(|(_, end)| end == g.layers)
+                    && [t, r, c, n] == [2, 1, g.vocab, g.vocab * 4]
                     && aux == self.position + rows
                     && aux <= 2048
             }
             5 => {
-                let head = self.span.ok_or_else(|| bad("no stage"))?.1 == 24;
+                let head = self.span.ok_or_else(|| bad("no stage"))?.1 == self.geometry.layers;
                 let expected = if head {
                     [1, 1, 1, 4]
                 } else {
-                    [2, rows, WIDTH as u64, rows * WIDTH as u64 * 4]
+                    [2, rows, g.width as u64, rows * g.width as u64 * 4]
                 };
                 [t, r, c, n] == expected && aux == self.position + rows && aux <= 2048
             }
@@ -224,7 +266,7 @@ impl Session {
             9 => aux == 0 && f[5..9] == sent[5..9],
             _ => false,
         };
-        if !valid || (matches!(op,1..=3|6..=8|12|13) && [t, r, c, n] != [0; 4]) {
+        if !valid || (matches!(op,1..=3|6..=8|12|13|15) && [t, r, c, n] != [0; 4]) {
             return Err(bad("reply dimensions"));
         }
         let mut data = vec![0; n as usize];
@@ -241,7 +283,7 @@ impl Session {
                     .as_chunks::<4>()
                     .0
                     .iter()
-                    .any(|v| u32::from_le_bytes(*v) >= 151936))
+                    .any(|v| u32::from_le_bytes(*v) as u64 >= g.vocab))
         {
             return Err(bad("invalid values"));
         }
@@ -250,6 +292,12 @@ impl Session {
     pub fn inspect(&mut self, model: Model, first: u64, end: u64) -> io::Result<u64> {
         Ok(self.command(2, [0; 3], &[], [first, end, model as u64])?.0)
     }
+    /// Per-load cap for the audited backend allocations. Defaults to one GiB after unload.
+    pub fn set_budget(&mut self, bytes: u64) -> io::Result<()> {
+        self.command(15, [0; 3], &[], [0, 0, bytes])?;
+        self.budget = bytes;
+        Ok(())
+    }
     pub fn load(&mut self, model: Model, first: u64, end: u64) -> io::Result<u64> {
         let op = match self.device {
             Device::Cpu => 3,
@@ -257,9 +305,24 @@ impl Session {
             Device::Cuda => 13,
         };
         let bytes = self.command(op, [0; 3], &[], [first, end, model as u64])?.0;
+        self.geometry = model.geometry();
         self.span = Some((first, end));
         self.position = 0;
         Ok(bytes)
+    }
+    /// Backend weights, KV and compute bytes reported by llama.cpp, excluding host overhead.
+    pub fn allocations(&mut self) -> io::Result<[u64; 3]> {
+        let (_, data) = self.command(16, [0; 3], &[], [0; 3])?;
+        let values: [u64; 3] = bytemuck::pod_read_unaligned(&data);
+        let (begin, end) = self.span.unwrap();
+        if values[0] == 0
+            || values[1] != (end - begin) * self.geometry.kv_bytes_per_layer
+            || values.iter().map(|&v| v as u128).sum::<u128>() > self.budget as u128
+        {
+            self.stop(false)?;
+            return Err(bad("invalid backend allocations"));
+        }
+        Ok(values)
     }
     pub fn reset(&mut self) -> io::Result<()> {
         self.request += 1;
@@ -269,6 +332,7 @@ impl Session {
     }
     pub fn unload(&mut self) -> io::Result<()> {
         self.command(7, [0; 3], &[], [0; 3])?;
+        self.budget = 1 << 30;
         self.span = None;
         self.request += 1;
         Ok(())
@@ -295,14 +359,23 @@ impl Session {
         self.forward(1, ids.len(), 1, bytemuck::cast_slice(ids))
     }
     pub fn rows(&mut self, v: &[f32]) -> io::Result<Output> {
-        self.forward(2, v.len() / WIDTH, WIDTH, bytemuck::cast_slice(v))
+        self.forward(
+            2,
+            v.len() / self.geometry.width,
+            self.geometry.width,
+            bytemuck::cast_slice(v),
+        )
     }
     /// Qualification only. Scores stay on the projection host.
     pub fn scores(&mut self, input: ScoreInput<'_>) -> io::Result<Vec<f32>> {
         let (shape, payload): (_, &[u8]) = match input {
             ScoreInput::Tokens(v) => ([1, v.len() as u64, 1], bytemuck::cast_slice(v)),
             ScoreInput::Rows(v) => (
-                [2, (v.len() / WIDTH) as u64, WIDTH as u64],
+                [
+                    2,
+                    (v.len() / self.geometry.width) as u64,
+                    self.geometry.width as u64,
+                ],
                 bytemuck::cast_slice(v),
             ),
         };
@@ -313,7 +386,7 @@ impl Session {
     fn forward(&mut self, t: u64, r: usize, c: usize, v: &[u8]) -> io::Result<Output> {
         let (pos, data) = self.command(5, [t, r as u64, c as u64], v, [0; 3])?;
         self.position = pos;
-        if self.span.unwrap().1 == 24 {
+        if self.span.unwrap().1 == self.geometry.layers {
             Ok(Output::Token(bytemuck::pod_read_unaligned(&data)))
         } else {
             Ok(Output::Rows(bytemuck::pod_collect_to_vec(&data)))

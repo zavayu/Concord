@@ -19,12 +19,23 @@ inline void check(bool ok, const std::string &reason) {
         throw std::runtime_error(reason);
 }
 
+// Only these reviewed Qwen2 layouts may enter the partial loader.
+struct Geometry {
+    int layers, hidden, tokens, intermediate, heads, kv_heads;
+    constexpr int kv_width() const { return (hidden / heads) * kv_heads; }
+    constexpr size_t kv_bytes() const { return size_t(window) * kv_width() * 2 * sizeof(uint16_t); }
+};
+constexpr Geometry fixture_geometry{blocks, width, vocab, 4864, 14, 2};
+constexpr Geometry capacity_geometry{64, 5120, 152064, 27648, 40, 8};
 struct Range {
     int first, end;
+    Geometry geometry = fixture_geometry;
     bool input() const { return first == 0; }
-    bool head() const { return end == blocks; }
+    bool head() const { return end == geometry.layers; }
     bool owns(int i) const { return first <= i && i < end; }
-    void validate() const { check(first >= 0 && first < end && end <= blocks, "invalid interval"); }
+    void validate() const {
+        check(first >= 0 && first < end && end <= geometry.layers, "invalid interval");
+    }
 };
 
 struct Weight {
@@ -38,6 +49,8 @@ using Manifest = std::map<std::string, Weight>;
 // A head-only owner of tied weights still loads the input matrix, under its original name.
 inline Manifest inspect(const std::string &path, Range r) {
     r.validate();
+    const auto &g = r.geometry;
+    const auto width = g.hidden, vocab = g.tokens, blocks = g.layers;
     std::unique_ptr<gguf_context, decltype(&gguf_free)> file(
         gguf_init_from_file(path.c_str(), {true, nullptr}), gguf_free);
     auto *f = file.get();
@@ -47,11 +60,11 @@ inline Manifest inspect(const std::string &path, Range r) {
               std::string(gguf_get_val_str(f, arch)) == "qwen2",
           "unsupported architecture");
     for (const auto &[key, value] :
-         std::map<std::string, uint32_t>{{"block_count", blocks},
-                                         {"embedding_length", width},
-                                         {"feed_forward_length", 4864},
-                                         {"attention.head_count", 14},
-                                         {"attention.head_count_kv", 2}}) {
+         std::map<std::string, uint32_t>{{"block_count", uint32_t(blocks)},
+                                         {"embedding_length", uint32_t(width)},
+                                         {"feed_forward_length", uint32_t(g.intermediate)},
+                                         {"attention.head_count", uint32_t(g.heads)},
+                                         {"attention.head_count_kv", uint32_t(g.kv_heads)}}) {
         auto id = gguf_find_key(f, ("qwen2." + key).c_str());
         check(id >= 0 && gguf_get_kv_type(f, id) == GGUF_TYPE_UINT32 &&
                   gguf_get_val_u32(f, id) == value,
@@ -85,15 +98,15 @@ inline Manifest inspect(const std::string &path, Range r) {
         bool own = r.owns(i);
         tensor(own, p + "attn_norm.weight", width);
         for (auto k : {"q", "k", "v"}) {
-            int dim = *k == 'q' ? width : 128;
+            int dim = *k == 'q' ? width : g.kv_width();
             tensor(own, p + "attn_" + k + ".weight", width, dim);
             tensor(own, p + "attn_" + k + ".bias", dim);
         }
         tensor(own, p + "attn_output.weight", width, width);
         tensor(own, p + "ffn_norm.weight", width);
-        tensor(own, p + "ffn_gate.weight", width, 4864);
-        tensor(own, p + "ffn_up.weight", width, 4864);
-        tensor(own, p + "ffn_down.weight", 4864, width);
+        tensor(own, p + "ffn_gate.weight", width, g.intermediate);
+        tensor(own, p + "ffn_up.weight", width, g.intermediate);
+        tensor(own, p + "ffn_down.weight", g.intermediate, width);
     }
     check(gguf_get_n_tensors(f) == seen, "unexpected tensor in GGUF");
     return wanted;
@@ -130,7 +143,7 @@ inline json audit_kv(llama_context *ctx, Range r) {
     for (int i = r.first; i < r.end; ++i) {
         for (auto prefix : {"cache_k_l", "cache_v_l"}) {
             auto key = prefix + std::to_string(i);
-            check(names.contains(key) && names.at(key) == window * 128 * 2,
+            check(names.contains(key) && names.at(key) == r.geometry.kv_bytes() / 2,
                   "missing KV tensor " + key + " (" + std::to_string(names.size()) + " tensors)");
         }
     }

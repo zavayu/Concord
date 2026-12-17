@@ -155,3 +155,30 @@ fn native_equivalence() {
         b.shutdown().unwrap();
     }
 }
+
+#[test]
+fn capacity_geometry() {
+    let g = Model::Qwen32.geometry();
+    assert_eq!(512 * g.width * 4, CAP);
+    assert_eq!(g.kv_bytes_per_layer * g.layers, 512 << 20);
+    assert_eq!(Model::Tied.geometry().width, WIDTH);
+}
+
+#[test]
+#[ignore = "requires rebuilt workers and verified models"]
+fn admission_and_accounting() {
+    let mut s = Session::worker().unwrap();
+    s.set_budget(1).unwrap();
+    assert!(s.load(Model::Qwen, 1, 2).is_err());
+    assert!(s.fenced());
+    let mut s = Session::worker().unwrap();
+    s.set_budget(2 << 30).unwrap();
+    let weights = s.inspect(Model::Qwen, 1, 2).unwrap();
+    s.load(Model::Qwen, 1, 2).unwrap();
+    let [actual, kv, compute] = s.allocations().unwrap();
+    assert!(actual >= weights && compute > 0);
+    assert_eq!(kv, 1 << 20);
+    s.unload().unwrap();
+    assert_eq!(s.budget, 1 << 30);
+    assert!(s.inspect(Model::Qwen, 23, 25).is_err());
+}

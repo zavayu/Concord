@@ -10,6 +10,7 @@ struct Session {
     uint64_t generation = 0, sequence = 0, request = 0;
     std::unique_ptr<Stage> stage;
     Range span{};
+    size_t budget = 1024 * MiB;
     TransferDevice gpu;
     void run(Frame &f, void *data) {
         check(f.magic == version && f.generation && f.request && f.sequence == sequence + 1 &&
@@ -35,35 +36,54 @@ struct Session {
             f.type = type;
             f.rows = rows;
             f.cols = cols;
-            f.bytes = rows * cols * 4;
+            f.bytes = rows * cols * (type == 4 ? 8 : 4);
             check(f.bytes <= capacity, "output");
             std::memcpy(data, src, f.bytes);
         };
         if (f.op != Tokenize && f.op != Chat && f.op != Piece && f.op != Forward &&
             f.op != Transfer && f.op != Scores)
             shape(0, 0, 0);
-        if (f.op != Load && f.op != LoadVulkan && f.op != LoadCuda && f.op != Inspect)
+        if (f.op != Load && f.op != LoadVulkan && f.op != LoadCuda && f.op != Inspect &&
+            f.op != Budget)
             check(!f.first && !f.end && !f.aux, "reserved");
         switch (f.op) {
         case Hello:
             f.aux = capacity;
             break;
+        case Usage: {
+            check(bool(stage), "unloaded");
+            auto &report = stage->telemetry;
+            const auto &actual =
+                report.at(report.contains("allocated_total") ? "allocated_total" : "allocated_cpu");
+            uint64_t values[] = {actual.at("weights").get<uint64_t>(),
+                                 actual.at("kv").get<uint64_t>(),
+                                 actual.at("compute").get<uint64_t>()};
+            output(4, 1, 3, values);
+            break;
+        }
+        case Budget:
+            check(!stage && !f.first && !f.end && f.aux && f.aux <= 32ull * 1024 * MiB, "budget");
+            budget = size_t(f.aux);
+            break;
         case Inspect:
         case LoadVulkan:
         case LoadCuda:
         case Load: {
-            check(!stage && f.first < f.end && f.end <= blocks && f.aux >= 1 && f.aux <= 2, "plan");
-            span = {int(f.first), int(f.end)};
-            const std::string path =
-                root + (f.aux == 1 ? "/models/qwen.gguf" : "/models/tied.gguf");
+            check(!stage && f.first < f.end && f.end <= capacity_geometry.layers && f.aux >= 1 &&
+                      f.aux <= 3,
+                  "plan");
+            span = {int(f.first), int(f.end), f.aux == 3 ? capacity_geometry : fixture_geometry};
+            const std::string path = root + (f.aux == 3   ? "/models/qwen32.gguf"
+                                             : f.aux == 1 ? "/models/qwen.gguf"
+                                                          : "/models/tied.gguf");
             if (f.op == Inspect)
                 f.aux = bytes_of(inspect(path, span));
             else {
                 auto dev = f.op == LoadVulkan ? discrete_vulkan()
                            : f.op == LoadCuda ? discrete_accelerator("CUDA")
                                               : nullptr;
-                stage = std::make_unique<Stage>(path, span, 1024 * MiB, nullptr,
-                                                llama_init_from_model, dev);
+                stage = std::make_unique<Stage>(path, span, budget, nullptr, llama_init_from_model,
+                                                dev);
                 f.aux =
                     stage->telemetry.at(dev ? "estimated_device" : "estimated_cpu").get<size_t>();
             }
@@ -93,6 +113,7 @@ struct Session {
         case Scores:
         case Forward: {
             check(stage && f.rows && f.rows <= 512, "batch");
+            const int width = span.geometry.hidden, vocab = span.geometry.tokens;
             check(f.op != Scores || span.head(), "scores require projection");
             shape(span.input() ? 1 : 2, f.rows, span.input() ? 1 : width);
             Tokens ids;
@@ -109,7 +130,7 @@ struct Session {
             if (f.op == Scores)
                 output(2, 1, vocab, values.data());
             else if (span.head()) {
-                auto id = greedy(values);
+                auto id = greedy(values, vocab);
                 output(1, 1, 1, &id);
             } else
                 output(2, f.rows, width, values.data());
@@ -125,6 +146,7 @@ struct Session {
             stage->reset_sequence();
             break;
         case Unload:
+            budget = 1024 * MiB;
             ++request;
             [[fallthrough]];
         case Shutdown:
@@ -154,6 +176,9 @@ API int cc_call(void *state, Frame *frame, void *data) noexcept {
     try {
         static_cast<Session *>(state)->run(*frame, data);
         return 0;
+    } catch (const std::exception &e) {
+        std::fprintf(stderr, "Concord bridge: %s\n", e.what());
+        return 1;
     } catch (...) {
         return 1;
     }

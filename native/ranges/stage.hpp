@@ -41,13 +41,14 @@ inline ggml_backend_buffer_type_t storage(const ggml_tensor *t) {
     return ggml_backend_buffer_get_type(t->buffer);
 }
 
-inline llama_token greedy(const Floats &scores) {
-    check(scores.size() == vocab, "expected projected logits");
+inline llama_token greedy(const Floats &scores, size_t expected = vocab) {
+    check(scores.size() == expected, "expected projected logits");
     return int(std::max_element(scores.begin(), scores.end()) - scores.begin());
 }
 
 // Callback for a monolithic reference. Save all positions at the requested cuts.
 struct Trace {
+    int hidden = width;
     ggml_backend_buffer_type_t required = nullptr;
     std::map<std::string, size_t> operations;
     std::string misplaced;
@@ -75,7 +76,7 @@ struct Trace {
         if (ask)
             return trace.cuts.count(cut) != 0;
         try {
-            check(t->type == GGML_TYPE_F32 && t->ne[0] == width && t->ne[1] > 0 &&
+            check(t->type == GGML_TYPE_F32 && t->ne[0] == trace.hidden && t->ne[1] > 0 &&
                       ggml_is_contiguous(t),
                   "bad trace tensor");
             auto &v = trace.rows[cut];
@@ -91,6 +92,7 @@ struct Trace {
 
 class Stage {
     const Range r;
+    const int width = r.geometry.hidden, vocab = r.geometry.tokens;
     std::unique_ptr<llama_model, decltype(&llama_model_free)> model{nullptr, llama_model_free};
     std::unique_ptr<llama_context, decltype(&llama_free)> ctx{nullptr, llama_free};
     std::unique_ptr<llama_batch_ext, decltype(&llama_batch_ext_free)> batch{nullptr,
@@ -119,7 +121,7 @@ class Stage {
         check(weights >= telemetry.at("estimated_weights").get<size_t>() &&
                   weights <= telemetry.at("estimated_weights").get<size_t>() + MiB,
               "unexpected weight allocation");
-        check(kv == size_t(r.end - r.first) * MiB,
+        check(kv == size_t(r.end - r.first) * r.geometry.kv_bytes(),
               "unexpected KV allocation: " + std::to_string(kv));
         check(weights + kv + compute <= cap, "backend allocations exceed cap");
     }
@@ -131,9 +133,11 @@ class Stage {
           ggml_backend_dev_t device = nullptr)
         : r(span), cap(budget) {
         const auto expected = inspect(path, r);
-        const size_t weights = bytes_of(expected), kv = (r.end - r.first) * MiB;
+        if (trace)
+            trace->hidden = width;
+        const size_t weights = bytes_of(expected), kv = (r.end - r.first) * r.geometry.kv_bytes();
         // CPU admission allowance for context, vocab, buffers and runtime metadata.
-        const size_t estimate = weights + kv + 96 * MiB;
+        const size_t estimate = weights + kv + (width == fixture_geometry.hidden ? 96 : 512) * MiB;
         check(estimate <= cap,
               device ? "estimated device bytes exceed cap" : "estimated CPU bytes exceed cap");
         telemetry = {{"begin", r.first},
@@ -152,7 +156,7 @@ class Stage {
         if (device) {
             observer = trace ? trace : &audit;
             observer->required = ggml_backend_dev_buffer_type(device);
-            mp.n_gpu_layers = blocks + 1;
+            mp.n_gpu_layers = r.geometry.layers + 1;
             mp.split_mode = LLAMA_SPLIT_MODE_NONE;
             mp.main_gpu = 0;
             overrides[0] = {"^token_embd[.]weight$", observer->required};
@@ -234,9 +238,10 @@ class Stage {
         llama_batch_ext_clear(batch.get());
         for (size_t i = 0; i < rows; i++) {
             const llama_pos pos = position + int(i);
-            const int idx = r.input() ? llama_batch_ext_add_token(batch.get(), 0, ids[i])
-                                      : llama_batch_ext_add_embd(
-                                            batch.get(), 0, {input.data() + i * width, 1, width});
+            const int idx =
+                r.input() ? llama_batch_ext_add_token(batch.get(), 0, ids[i])
+                          : llama_batch_ext_add_embd(batch.get(), 0,
+                                                     {input.data() + i * width, 1, size_t(width)});
             check(
                 idx >= 0 && llama_batch_ext_set_pos(batch.get(), idx, &pos) &&
                     llama_batch_ext_set_output_logits(batch.get(), idx, !r.head() || i + 1 == rows),

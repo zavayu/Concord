@@ -2,8 +2,8 @@
 #include <cstddef>
 #include <cstdint>
 
-constexpr size_t capacity = 2 << 20;
-constexpr uint64_t version = 0x434f4e430001;
+constexpr size_t capacity = 10 << 20;
+constexpr uint64_t version = 0x434f4e430002;
 struct Frame {
     uint64_t magic, generation, request, sequence, op, type, rows, cols, bytes, first, end, aux;
 };
@@ -22,7 +22,9 @@ enum Op : uint64_t {
     Piece,
     LoadVulkan,
     LoadCuda,
-    Scores
+    Scores,
+    Budget,
+    Usage
 };
 #ifdef _WIN32
 #ifdef CONCORD_EXPORT
