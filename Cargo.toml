@@ -1,4 +1,4 @@
 [workspace]
-members = ["crates/reference", "crates/runtime"]
+members = ["crates/reference", "crates/runtime", "crates/peer"]
 default-members = ["crates/reference"]
 resolver = "3"
