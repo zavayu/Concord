@@ -5,6 +5,8 @@ using namespace concord;
 
 namespace {
 struct Session {
+    explicit Session(const char *path) : root(path) {}
+    std::string root;
     uint64_t generation = 0, sequence = 0, request = 0;
     std::unique_ptr<Stage> stage;
     Range span{};
@@ -49,7 +51,8 @@ struct Session {
         case Load: {
             check(!stage && f.first < f.end && f.end <= blocks && f.aux >= 1 && f.aux <= 2, "plan");
             span = {int(f.first), int(f.end)};
-            const std::string path = f.aux == 1 ? "models/qwen.gguf" : "models/tied.gguf";
+            const std::string path =
+                root + (f.aux == 1 ? "/models/qwen.gguf" : "/models/tied.gguf");
             if (f.op == Inspect)
                 f.aux = bytes_of(inspect(path, span));
             else {
@@ -96,6 +99,8 @@ struct Session {
             stage->reset_sequence();
             break;
         case Unload:
+            ++request;
+            [[fallthrough]];
         case Shutdown:
             stage.reset();
             break;
@@ -106,7 +111,7 @@ struct Session {
     }
 };
 } // namespace
-API void *cc_create() noexcept {
+API void *cc_create(const char *root) noexcept {
     try {
         static const bool init = [] {
             llama_log_set([](ggml_log_level, const char *, void *) {}, nullptr);
@@ -114,7 +119,7 @@ API void *cc_create() noexcept {
             return true;
         }();
         (void)init;
-        return new Session;
+        return new Session(root);
     } catch (...) {
         return nullptr;
     }

@@ -2,6 +2,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
+#ifdef CONCORD_FAULTS
+#include <thread>
+#include <string>
+#endif
 #ifdef _WIN32
 #include <windows.h>
 #include <fcntl.h>
@@ -36,14 +40,35 @@ int main() {
     if (slot == MAP_FAILED)
         return 2;
 #endif
-    std::unique_ptr<void, decltype(&cc_destroy)> state(cc_create(), cc_destroy);
+    std::unique_ptr<void, decltype(&cc_destroy)> state(cc_create("."), cc_destroy);
     if (!state)
         return 3;
     Frame f{};
     while (std::fread(&f, sizeof(f), 1, stdin) == 1) {
         bool stop = f.op == Shutdown;
+#ifdef CONCORD_FAULTS
+        const auto mode = std::getenv("CONCORD_TEST_FAULT");
+        std::string fault = f.op == Forward && mode ? mode : "";
+        if (fault == "hang")
+            std::this_thread::sleep_for(std::chrono::seconds(60));
+        if (fault == "crash")
+            std::_Exit(97);
+#endif
         if (cc_call(state.get(), &f, slot))
             return 4;
+#ifdef CONCORD_FAULTS
+        if (fault == "partial") {
+            std::fwrite(&f, 7, 1, stdout);
+            std::fflush(stdout);
+            return 98;
+        }
+        if (fault == "stale")
+            --f.generation;
+        if (fault == "shape")
+            f.bytes = capacity + 1;
+        if (fault == "reuse")
+            --f.sequence;
+#endif
         if (std::fwrite(&f, sizeof(f), 1, stdout) != 1 || std::fflush(stdout))
             return 5;
         if (stop)

@@ -1,5 +1,5 @@
 .venv/
-runtime/
+/runtime/
 *.gguf
 *.zip
 *.pdf

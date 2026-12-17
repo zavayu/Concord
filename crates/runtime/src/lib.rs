@@ -1,0 +1,271 @@
+//! Single-owner, synchronous span execution. Only cancellation is shared.
+use std::{
+    io,
+    path::PathBuf,
+    process::{Child, Command},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, AtomicU64, Ordering},
+    },
+    time::{Duration, Instant},
+};
+mod direct;
+mod process;
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+use windows::Mapping;
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+use linux::Mapping;
+
+const CAP: usize = 2 << 20;
+pub const WIDTH: usize = 896;
+type Frame = [u64; 12];
+const MAGIC: u64 = 0x434f4e430001;
+static NEXT: AtomicU64 = AtomicU64::new(1);
+fn bad(msg: &'static str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, msg)
+}
+fn native() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/m1")
+}
+#[derive(Clone, Default)]
+pub struct Cancel(Arc<AtomicBool>);
+impl Cancel {
+    pub fn cancel(&self) {
+        self.0.store(true, Ordering::Release)
+    }
+    fn check(&self) -> io::Result<()> {
+        if self.0.load(Ordering::Acquire) {
+            Err(io::ErrorKind::Interrupted.into())
+        } else {
+            Ok(())
+        }
+    }
+}
+enum Backend {
+    Worker(process::Process),
+    Direct(direct::Direct),
+}
+impl Backend {
+    fn ptr(&mut self) -> *mut u8 {
+        match self {
+            Self::Worker(p) => p.slot.ptr,
+            Self::Direct(d) => d.slot.as_mut_ptr(),
+        }
+    }
+}
+pub struct Session {
+    backend: Option<Backend>,
+    generation: u64,
+    request: u64,
+    sequence: u64,
+    cancel: Cancel,
+    pub timeout: Duration,
+    span: Option<(u64, u64)>,
+    position: u64,
+}
+#[derive(Debug, PartialEq)]
+pub enum Output {
+    Rows(Vec<f32>),
+    Token(i32),
+}
+#[derive(Clone, Copy)]
+pub enum Model {
+    Qwen = 1,
+    Tied = 2,
+}
+impl Session {
+    pub fn worker() -> io::Result<Self> {
+        let cmd =
+            Command::new(native().join(format!("concord-worker{}", std::env::consts::EXE_SUFFIX)));
+        Self::start(Backend::Worker(process::Process::start(cmd)?))
+    }
+    pub fn direct_benchmark() -> io::Result<Self> {
+        Self::start(Backend::Direct(direct::Direct::new()?))
+    }
+    fn start(b: Backend) -> io::Result<Self> {
+        let mut s = Self {
+            backend: Some(b),
+            generation: NEXT.fetch_add(1, Ordering::Relaxed),
+            request: 1,
+            sequence: 0,
+            cancel: Cancel::default(),
+            timeout: Duration::from_secs(60),
+            span: None,
+            position: 0,
+        };
+        s.command(1, [0; 3], &[], [0; 3])?;
+        Ok(s)
+    }
+    pub fn cancellation(&self) -> Cancel {
+        self.cancel.clone()
+    }
+    pub fn fenced(&self) -> bool {
+        self.backend.is_none()
+    }
+    fn stop(&mut self, graceful: bool) -> io::Result<()> {
+        self.cancel.cancel();
+        if let Some(Backend::Worker(p)) = &mut self.backend {
+            p.finish(graceful)?;
+        }
+        self.backend = None;
+        Ok(())
+    }
+    pub fn cancel(&mut self) -> io::Result<()> {
+        self.stop(false)
+    }
+    pub fn shutdown(mut self) -> io::Result<()> {
+        self.command(8, [0; 3], &[], [0; 3])?;
+        self.stop(true)
+    }
+    fn command(
+        &mut self,
+        op: u64,
+        shape: [u64; 3],
+        payload: &[u8],
+        args: [u64; 3],
+    ) -> io::Result<(u64, Vec<u8>)> {
+        let result = self.exchange(op, shape, payload, args);
+        if result.is_err() {
+            self.stop(false)?;
+        }
+        result
+    }
+    fn exchange(
+        &mut self,
+        op: u64,
+        [dtype, rows, cols]: [u64; 3],
+        payload: &[u8],
+        [first, end, arg]: [u64; 3],
+    ) -> io::Result<(u64, Vec<u8>)> {
+        let deadline = Instant::now()
+            .checked_add(self.timeout)
+            .ok_or_else(|| bad("timeout"))?;
+        self.cancel.check()?;
+        let b = self.backend.as_mut().ok_or_else(|| bad("fenced"))?;
+        if payload.len() > CAP {
+            return Err(bad("oversize"));
+        }
+        self.sequence += 1;
+        let sent = [
+            MAGIC,
+            self.generation,
+            self.request,
+            self.sequence,
+            op,
+            dtype,
+            rows,
+            cols,
+            payload.len() as u64,
+            first,
+            end,
+            arg,
+        ];
+        let mut f = sent;
+        // Exclusive &mut self owns the slot until the pipe write. Never borrow it
+        // across the native call or read it again after a failed exchange.
+        unsafe { std::ptr::copy_nonoverlapping(payload.as_ptr(), b.ptr(), payload.len()) }
+        match b {
+            Backend::Worker(p) => p.exchange(&mut f, deadline, &self.cancel)?,
+            Backend::Direct(d) => d.exchange(&mut f)?,
+        }
+        let [_, _, _, _, reply, t, r, c, n, _, _, aux] = f;
+        if f[..4] != sent[..4] || reply != op | 0x100 || f[9..11] != sent[9..11] || n > CAP as u64 {
+            return Err(bad("stale or corrupt reply"));
+        }
+        let valid = match op {
+            1 => aux == CAP as u64,
+            2 | 3 => aux > 0 && aux <= 1 << 30,
+            4 => aux == 0 && t == 1 && (1..=2048).contains(&r) && c == 1 && n == 4 * r,
+            5 => {
+                let head = self.span.ok_or_else(|| bad("no stage"))?.1 == 24;
+                let expected = if head {
+                    [1, 1, 1, 4]
+                } else {
+                    [2, rows, WIDTH as u64, rows * WIDTH as u64 * 4]
+                };
+                [t, r, c, n] == expected && aux == self.position + rows && aux <= 2048
+            }
+            6..=8 => aux == 0,
+            9 => aux == 0 && f[5..9] == sent[5..9],
+            _ => false,
+        };
+        if !valid || (matches!(op,1..=3|6..=8) && [t, r, c, n] != [0; 4]) {
+            return Err(bad("reply dimensions"));
+        }
+        let mut data = vec![0; n as usize];
+        // A matching acknowledgement transfers ownership back to this thread.
+        unsafe { std::ptr::copy_nonoverlapping(b.ptr(), data.as_mut_ptr(), data.len()) }
+        if (t == 2
+            && data
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .any(|v| !f32::from_le_bytes(*v).is_finite()))
+            || (t == 1
+                && data
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .any(|v| u32::from_le_bytes(*v) >= 151936))
+        {
+            return Err(bad("invalid values"));
+        }
+        Ok((aux, data))
+    }
+    pub fn inspect(&mut self, model: Model, first: u64, end: u64) -> io::Result<u64> {
+        Ok(self.command(2, [0; 3], &[], [first, end, model as u64])?.0)
+    }
+    pub fn load(&mut self, model: Model, first: u64, end: u64) -> io::Result<u64> {
+        let bytes = self.command(3, [0; 3], &[], [first, end, model as u64])?.0;
+        self.span = Some((first, end));
+        self.position = 0;
+        Ok(bytes)
+    }
+    pub fn reset(&mut self) -> io::Result<()> {
+        self.request += 1;
+        self.command(6, [0; 3], &[], [0; 3])?;
+        self.position = 0;
+        Ok(())
+    }
+    pub fn unload(&mut self) -> io::Result<()> {
+        self.command(7, [0; 3], &[], [0; 3])?;
+        self.span = None;
+        self.request += 1;
+        Ok(())
+    }
+    pub fn tokenize(&mut self, text: &str) -> io::Result<Vec<i32>> {
+        let (_, v) = self.command(4, [3, 1, text.len() as u64], text.as_bytes(), [0; 3])?;
+        Ok(bytemuck::pod_collect_to_vec(&v))
+    }
+    pub fn tokens(&mut self, ids: &[i32]) -> io::Result<Output> {
+        self.forward(1, ids.len(), 1, bytemuck::cast_slice(ids))
+    }
+    pub fn rows(&mut self, v: &[f32]) -> io::Result<Output> {
+        self.forward(2, v.len() / WIDTH, WIDTH, bytemuck::cast_slice(v))
+    }
+    fn forward(&mut self, t: u64, r: usize, c: usize, v: &[u8]) -> io::Result<Output> {
+        let (pos, data) = self.command(5, [t, r as u64, c as u64], v, [0; 3])?;
+        self.position = pos;
+        if self.span.unwrap().1 == 24 {
+            Ok(Output::Token(bytemuck::pod_read_unaligned(&data)))
+        } else {
+            Ok(Output::Rows(bytemuck::pod_collect_to_vec(&data)))
+        }
+    }
+    pub fn transfer(&mut self, v: &[f32]) -> io::Result<Vec<f32>> {
+        let (_, data) = self.command(
+            9,
+            [2, (v.len() / WIDTH) as u64, WIDTH as u64],
+            bytemuck::cast_slice(v),
+            [0; 3],
+        )?;
+        Ok(bytemuck::pod_collect_to_vec(&data))
+    }
+}
+
+#[cfg(test)]
+mod tests;

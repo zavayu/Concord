@@ -28,6 +28,6 @@ enum Op : uint64_t {
 #else
 #define API extern "C" __attribute__((visibility("default")))
 #endif
-API void *cc_create() noexcept;
+API void *cc_create(const char *root) noexcept;
 API int cc_call(void *state, Frame *frame, void *data) noexcept;
 API void cc_destroy(void *state) noexcept;

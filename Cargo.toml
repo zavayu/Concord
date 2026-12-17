@@ -1,3 +1,4 @@
 [workspace]
-members = ["crates/reference"]
+members = ["crates/reference", "crates/runtime"]
+default-members = ["crates/reference"]
 resolver = "3"
