@@ -25,6 +25,8 @@ mod coordinator;
 pub use capacity::verified_capacity_model;
 mod qualification;
 pub use qualification::{Case, Qualification};
+mod discovery;
+pub use discovery::{Candidate, Discovery};
 mod executor;
 mod tls;
 mod wire;
