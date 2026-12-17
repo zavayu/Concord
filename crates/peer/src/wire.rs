@@ -31,7 +31,10 @@ pub enum Msg {
     Hello {
         plan: Plan,
     },
-    Held,
+    Busy,
+    Held(u64),
+    Commit(u64),
+    Renew(u64),
     Load,
     Ready {
         bytes: u64,

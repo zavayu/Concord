@@ -14,6 +14,10 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
+mod admission;
+pub use admission::{Budget, Demand, Limits, Phase, PoolStatus};
+mod queue;
+pub use queue::{QueueError, QueueOptions};
 mod capacity;
 mod registry;
 pub use registry::{Inventory, ModelInfo, ModelWatch, Scan, Sharing};
@@ -269,6 +273,10 @@ struct Node {
     rules: Mutex<Vec<(Artifact, Sharing)>>,
     catalog: Mutex<Option<registry::Catalog>>,
     scanning: Mutex<()>,
+    limits: Mutex<Limits>,
+    lease: Mutex<Option<admission::Lease>>,
+    generation: AtomicU64,
+    queue: Mutex<Vec<queue::Waiter>>,
     busy: AtomicBool,
     stop: AtomicBool,
     serial: AtomicU64,
@@ -287,12 +295,15 @@ struct Guard<'a>(&'a Node);
 impl Drop for Guard<'_> {
     fn drop(&mut self) {
         self.0.pending.lock().unwrap().take();
+        self.0.lease.lock().unwrap().take();
         self.0.busy.store(false, Ordering::Release);
     }
 }
 impl Node {
     fn reserve(&self) -> Result<Guard<'_>> {
-        ensure(!self.busy.swap(true, Ordering::Acquire), "busy")?;
+        if self.busy.swap(true, Ordering::Acquire) {
+            return Err(QueueError::Busy.into());
+        }
         Ok(Guard(self))
     }
     fn contact(&self, id: &str) -> Result<Contact> {
@@ -360,6 +371,10 @@ impl Peer {
             rules: Mutex::default(),
             catalog: Mutex::default(),
             scanning: Mutex::default(),
+            limits: Mutex::default(),
+            lease: Mutex::default(),
+            generation: 1.into(),
+            queue: Mutex::default(),
             busy: false.into(),
             stop: false.into(),
             serial: 1.into(),

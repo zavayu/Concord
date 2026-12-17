@@ -9,6 +9,10 @@ impl Node {
                 let changed = known.as_ref() != Some(&snapshot.revision);
                 return ctl.send(Msg::InventoryResult(changed.then_some(snapshot)));
             }
+            Msg::Renew(generation) => {
+                self.renew(&ctl.peer, &ctl.binding, generation)?;
+                return ctl.send(Msg::Ok);
+            }
             Msg::Trial(trial) => {
                 let book = self.book.lock().unwrap();
                 ensure(
@@ -102,18 +106,31 @@ impl Node {
             Ok(())
         };
         authorized()?;
-        let _guard = self.reserve()?;
+        let guard = match self.prepare(&plan, span, false) {
+            Err(e) if e.downcast_ref::<QueueError>() == Some(&QueueError::Busy) => {
+                return ctl.send(Msg::Busy);
+            }
+            other => other?,
+        };
         {
             let mut last = self.last.lock().unwrap();
             let seq = last.entry(plan.origin.clone()).or_default();
             ensure(plan.request > *seq, "replayed request")?;
             *seq = plan.request;
         }
-        ctl.send(Msg::Held)?;
+        ctl.send(Msg::Held(guard.generation()))?;
+        let Msg::Commit(generation) = ctl.recv()? else {
+            return Err("commit required".into());
+        };
+        authorized()?;
+        guard.commit(generation)?;
+        ctl.send(Msg::Ok)?;
         ensure(matches!(ctl.recv()?, Msg::Load), "expected load")?;
         authorized()?;
+        guard.check()?;
         let (mut worker, bytes) =
             self.load_model(plan.artifact, &plan.origin, self.pool, span.begin, span.end)?;
+        guard.running(bytes)?;
         let mut stats = Stats {
             begin: span.begin,
             end: span.end,
@@ -134,6 +151,7 @@ impl Node {
         ctl.send(Msg::Ready { bytes })?;
         ensure(matches!(ctl.recv()?, Msg::Wire), "expected wiring")?;
         authorized()?;
+        guard.check()?;
         let mut output = if let Some(id) = next {
             let mut p = self.dial(id)?;
             p.binding = ctl.binding.clone();
@@ -155,6 +173,7 @@ impl Node {
                 return Err("missing prompt".into());
             };
             authorized()?;
+            guard.check()?;
             prompt = worker.chat(&text)?;
             ensure(prompt.len() + plan.limit <= 2048, "context")?;
             ctl.send(Msg::Count(prompt.len()))?;
@@ -163,6 +182,7 @@ impl Node {
         loop {
             let msg = ctl.recv()?;
             authorized()?;
+            guard.check()?;
             if matches!(msg, Msg::Finish) {
                 break;
             }
@@ -194,6 +214,7 @@ impl Node {
                 worker.tokens(&[token.ok_or("missing decode token")?])?
             };
             authorized()?;
+            guard.check()?;
             let result = match out {
                 Output::Rows(v) => {
                     output.as_mut().ok_or("missing next")?.put_rows(pos, &v)?;
@@ -214,7 +235,7 @@ impl Node {
         }
         stats.data_headers = input.iter().chain(output.iter()).map(|p| p.headers).sum();
         worker.shutdown()?;
-        drop(_guard);
+        drop(guard);
         ctl.send(Msg::Released(stats))
     }
 }

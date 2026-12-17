@@ -100,7 +100,11 @@ fn hold(a: &Peer, b: &Peer, plan: &Plan) -> Result<Pipe> {
     let mut p = a.node.dial(b.id())?;
     p.binding = plan.binding();
     p.send(Msg::Hello { plan: plan.clone() })?;
-    ensure(matches!(p.recv()?, Msg::Held), "rejected")?;
+    let Msg::Held(generation) = p.recv()? else {
+        return Err("rejected".into());
+    };
+    p.send(Msg::Commit(generation))?;
+    p.expect_ok()?;
     Ok(p)
 }
 fn idle(b: &Peer) {
@@ -334,4 +338,5 @@ fn capacity_rows_are_bound_to_model() {
     data[n - 4..].copy_from_slice(&f32::NAN.to_le_bytes());
     assert!(raw(data).receive_rows(0, 1, Model::Qwen32).is_err());
 }
+mod admission;
 mod registry;

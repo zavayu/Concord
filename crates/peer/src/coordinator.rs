@@ -57,6 +57,17 @@ impl Peer {
         stages: Vec<Span>,
         prompt: &str,
         limit: usize,
+        emit: impl FnMut(i32, &[u8]) -> Result<()>,
+    ) -> Result<Report> {
+        self.attempt(artifact, stages, prompt, limit, None, emit)
+    }
+    pub(super) fn attempt(
+        &self,
+        artifact: Artifact,
+        stages: Vec<Span>,
+        prompt: &str,
+        limit: usize,
+        options: Option<&QueueOptions>,
         mut emit: impl FnMut(i32, &[u8]) -> Result<()>,
     ) -> Result<Report> {
         let start = Instant::now();
@@ -69,15 +80,33 @@ impl Peer {
         let mut ids: Vec<_> = plan.stages.iter().map(|s| s.peer.clone()).collect();
         ids.sort();
         let mut held = HashMap::new();
+        let mut leases = Vec::new();
         let binding = plan.binding();
         // No executor may load until the origin holds every exclusive slot.
         for id in ids {
+            if let Some(q) = options {
+                q.check()?;
+            }
             let mut c = self.node.dial(&id)?;
             c.binding = binding.clone();
             c.send(Msg::Hello { plan: plan.clone() })?;
-            ensure(matches!(c.recv()?, Msg::Held), "reservation")?;
+            let generation = match c.recv()? {
+                Msg::Held(g) => g,
+                Msg::Busy => return Err(QueueError::Busy.into()),
+                _ => return Err("reservation".into()),
+            };
+            leases.push((id.clone(), generation));
             held.insert(id, c);
         }
+        for (id, generation) in &leases {
+            if let Some(q) = options {
+                q.check()?;
+            }
+            let ctl = held.get_mut(id).unwrap();
+            ctl.send(Msg::Commit(*generation))?;
+            ctl.expect_ok()?;
+        }
+        let _renewals = admission::Renewals::start(&self.node, leases, binding);
         let mut links: Vec<_> = plan
             .stages
             .iter()
@@ -184,7 +213,8 @@ impl Peer {
         mut emit: impl FnMut(i32, &[u8]) -> Result<()>,
         start: Instant,
     ) -> Result<Report> {
-        let _guard = self.node.reserve()?;
+        let guard = self.node.prepare(plan, &plan.stages[0], true)?;
+        guard.commit(guard.generation())?;
         ensure(
             self.node.models.contains(&plan.artifact),
             "missing local model",
@@ -194,6 +224,7 @@ impl Peer {
         let (mut w, bytes) = self
             .node
             .load_model(plan.artifact, self.id(), pool, 0, 24)?;
+        guard.running(bytes)?;
         let mut stats = Stats {
             end: 24,
             pool,
