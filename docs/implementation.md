@@ -1,6 +1,6 @@
 # Concord implementation plan
 
-Revision 0.8 · 2026-12-17 · M0 through M3 passed locally. M4 capacity remains open. M5 has a Windows desktop checkpoint. M6–M7 remain open. The [IPC spike](../ipc-bench/README.md) is evidence for M2 only. The [archived Python results](retirement.md) are a historical comparison.
+Revision 0.8 · 2026-12-17 · M0 through M3 passed locally. M4 capacity remains open. M5 passed the Windows physical LAN check. M6–M7 remain open. The [IPC spike](../ipc-bench/README.md) is evidence for M2 only. The [archived Python results](retirement.md) are a historical comparison.
 
 Use [C1–C7](specification.md) as product requirements and [contracts](contracts.md) for behavior. Work in small, reviewable commits. For each milestone record revision, dependencies, commands, test results, raw local evidence location, sanitized summary, failures and unresolved platform gaps. Change a gate only through a documented decision. Dates depend on hardware access and upstream integration.
 
@@ -79,7 +79,7 @@ Use the [two-machine test](m4-physical.md) to collect paired results from both c
 
 Depends on M3. Can proceed alongside M4.
 
-**[Desktop checkpoint](m5.md)** — The two approved small artifacts support root scanning and owner policy. Conditional inventory, opt-in LAN discovery, exclusive renewable leases and queued CPU execution passed on loopback. Physical LAN and private overlay checks remain outstanding. Keep trusted model coverage and platform limitations explicit.
+**[Physical LAN checkpoint](m5.md)** — The two approved small artifacts support root scanning and owner policy. Conditional inventory, opt-in LAN discovery, exclusive renewable leases and queued CPU execution passed on loopback. The laptop also verified LAN discovery, filtered inventory and queued desktop CPU execution on the physical pair. The private overlay check remains open. Keep trusted model coverage and platform limitations explicit.
 
 - Add filesystem reconciliation, checksum cache, authenticated inventory deltas, visibility filtering, LAN discovery and explicit private routes. Exercise Tailscale or WireGuard with discovery disabled. Verify offline cold start.
 - Implement pool accounting, effective limits, admission, fencing, lease renewal and FIFO queues with cancellation. Validate config changes and idle eviction.
