@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstring>
 #include <vector>
+#include <functional>
 
 namespace concord {
 using Floats = std::vector<float>;
@@ -56,6 +57,7 @@ struct Trace {
     Rows rows;
     bool failed = false;
     bool record_devices = false;
+    std::function<bool(ggml_tensor *, bool)> probe;
     static bool observe(ggml_tensor *t, bool ask, void *opaque) noexcept {
         auto &trace = *static_cast<Trace *>(opaque);
         if (ask && (trace.required || trace.record_devices) && t->op != GGML_OP_NONE &&
@@ -70,6 +72,14 @@ struct Trace {
                     trace.misplaced = key + "/" + t->name;
             } catch (...) {
                 trace.failed = true;
+            }
+        }
+        if (trace.probe) {
+            try {
+                return trace.probe(t, ask);
+            } catch (...) {
+                trace.failed = true;
+                return false;
             }
         }
         if (std::strncmp(t->name, "l_out-", 6) != 0)
@@ -191,7 +201,7 @@ class Stage {
         mp.load_mode = LLAMA_LOAD_MODE_NONE;
         mp.lazy_mode = LLAMA_LAZY_MODE_OFF;
         mp.check_tensors = true;
-        if (!trace) {
+        if (!trace || trace->probe) {
             mp.concord_begin = r.first;
             mp.concord_end = r.end;
         } else
