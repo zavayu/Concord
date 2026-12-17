@@ -29,6 +29,8 @@ pub use qualification::{Case, Qualification};
 mod discovery;
 pub use discovery::{Candidate, Discovery};
 mod executor;
+mod gguf;
+pub use gguf::{Metadata, inspect_gguf};
 mod host;
 mod state;
 mod telemetry;
@@ -283,6 +285,7 @@ struct Node {
     models: Vec<Artifact>,
     shared: bool,
     rules: Mutex<Vec<(Artifact, Sharing)>>,
+    sent: Mutex<HashMap<String, Inventory>>,
     catalog: Mutex<Option<registry::Catalog>>,
     scanning: Mutex<()>,
     cpu_sample: Mutex<Option<(u64, u64)>>,
@@ -410,6 +413,7 @@ impl Peer {
             epoch: startup.epoch,
             store: Mutex::new(startup.store),
             rules: Mutex::new(startup.rules),
+            sent: Mutex::default(),
             catalog: Mutex::default(),
             scanning: Mutex::default(),
             cpu_sample: Mutex::default(),
@@ -484,6 +488,7 @@ impl Peer {
         ensure(id != self.id(), "cannot revoke self")?;
         let mut book = self.node.book.lock().unwrap();
         book.remove(id);
+        self.node.sent.lock().unwrap().remove(id);
         let result = self.node.save_contact(id, None);
         drop(book);
         self.evict_idle();

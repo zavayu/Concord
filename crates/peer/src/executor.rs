@@ -11,6 +11,7 @@ impl Node {
                 self.contact(&ctl.peer)?;
                 return ctl.send(Msg::ResourceReport(reading));
             }
+            Msg::SyncInventory(base) => return ctl.send(self.delta(&ctl.peer, base)?),
             Msg::InventoryRequest { known } => {
                 let snapshot = self.inventory(&ctl.peer)?;
                 let changed = known.as_ref() != Some(&snapshot.revision);

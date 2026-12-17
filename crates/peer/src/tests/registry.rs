@@ -1,6 +1,8 @@
 use super::*;
 use std::{fs, path::PathBuf};
 
+// Hard-link creation/removal changes the shared source file change time.
+static LINKS: Mutex<()> = Mutex::new(());
 struct Scratch(PathBuf);
 impl Scratch {
     fn new(id: &str) -> Result<Self> {
@@ -37,6 +39,7 @@ fn empty_registry_and_policy_fail_closed() -> Result<()> {
 #[test]
 #[ignore = "requires pinned model and rebuilt CPU worker"]
 fn discovered_alias_and_withdrawal() -> Result<()> {
+    let _serial = LINKS.lock().unwrap();
     let (a, b) = peers()?;
     let c = Peer::start(vec![], false)?;
     pair(&b, &c)?;
@@ -64,6 +67,10 @@ fn discovered_alias_and_withdrawal() -> Result<()> {
     );
     let visible = a.inventory(b.id(), None)?.unwrap();
     assert_eq!(visible.models.len(), 1);
+    let base = a.sync_inventory(b.id(), None)?;
+    assert_eq!(base, visible);
+    assert_eq!(a.sync_inventory(b.id(), Some(&base))?, base);
+    assert_eq!(base.models[0].metadata.layer_bytes.len(), 24);
     assert!(!serde_json::to_string(&visible)?.contains("renamed"));
     assert!(c.inventory(b.id(), None)?.unwrap().models.is_empty());
     assert!(hold(&c, &b, &c.plan(q, vec![b.span(0, 24)], 1)).is_err());
@@ -80,10 +87,14 @@ fn discovered_alias_and_withdrawal() -> Result<()> {
             .models
             .is_empty()
     );
+    let empty = a.sync_inventory(b.id(), Some(&base))?;
+    assert!(empty.models.is_empty());
     assert_eq!(b.inventory(b.id(), None)?.unwrap().models.len(), 1);
     b.set_rules(vec![(q, Sharing::Disabled)])?;
     assert!(b.inventory(b.id(), None)?.unwrap().models.is_empty());
     b.set_rules(vec![])?;
+    assert_eq!(a.sync_inventory(b.id(), Some(&empty))?, base);
+    assert_eq!(a.sync_inventory(b.id(), Some(&empty))?, base);
     fs::remove_file(&path)?;
     fs::write(&path, b"changed")?;
     assert!(a.inventory(b.id(), None)?.unwrap().models.is_empty());
@@ -94,6 +105,7 @@ fn discovered_alias_and_withdrawal() -> Result<()> {
 #[test]
 #[ignore = "requires CPU worker and pinned model"]
 fn reuse_resets_kv_and_evicts() -> Result<()> {
+    let _serial = LINKS.lock().unwrap();
     let (a, b) = peers()?;
     let dir = Scratch::new(a.id())?;
     fs::hard_link(

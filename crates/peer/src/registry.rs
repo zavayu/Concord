@@ -18,12 +18,15 @@ pub struct ModelInfo {
     pub artifact: Artifact,
     pub id: String,
     pub bytes: u64,
+    pub metadata: Metadata,
+    pub runtime_context: u32,
     pub pool: Pool,
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Inventory {
     pub revision: String,
+    pub incarnation: u64,
     pub models: Vec<ModelInfo>,
 }
 #[derive(Default, Debug)]
@@ -125,6 +128,7 @@ pub(super) struct Entry {
     root: PathBuf,
     path: PathBuf,
     stamp: Stamp,
+    metadata: Metadata,
     artifact: Artifact,
 }
 impl Entry {
@@ -198,23 +202,27 @@ impl Catalog {
                     };
                     let mut fd = open(&root, &path)?;
                     let before = stamp(&fd)?;
-                    if previous
-                        .entries
-                        .iter()
-                        .any(|e| e.path == path && e.stamp == before && e.artifact == candidate)
-                    {
-                        stats.reused += 1;
-                    } else {
-                        stats.hashed += 1;
-                        if digest(&mut fd)? != candidate.digest() || stamp(&fd)? != before {
-                            stats.rejected += 1;
-                            continue;
-                        }
-                    }
+                    let metadata =
+                        if let Some(cached) = previous.entries.iter().find(|e| {
+                            e.path == path && e.stamp == before && e.artifact == candidate
+                        }) {
+                            stats.reused += 1;
+                            cached.metadata.clone()
+                        } else {
+                            stats.hashed += 1;
+                            if digest(&mut fd)? != candidate.digest() {
+                                stats.rejected += 1;
+                                continue;
+                            }
+                            let metadata = gguf::read_header(&mut fd)?;
+                            ensure(stamp(&fd)? == before, "changed during metadata read")?;
+                            metadata
+                        };
                     next.entries.push(Entry {
                         root: root.clone(),
                         path,
                         stamp: before,
+                        metadata,
                         artifact: candidate,
                     });
                 }
@@ -308,13 +316,19 @@ impl Node {
                     artifact: e.artifact,
                     id: format!("sha256:{}", e.artifact.digest()),
                     bytes: e.stamp.len,
+                    metadata: e.metadata,
+                    runtime_context: 2048,
                     pool: self.pool,
                 });
             }
         }
         models.sort_by(|a, b| a.id.cmp(&b.id));
-        let revision = hash(&serde_json::to_vec(&(&self.id, &models))?);
-        Ok(Inventory { models, revision })
+        let revision = hash(&serde_json::to_vec(&(&self.id, self.epoch, &models))?);
+        Ok(Inventory {
+            models,
+            revision,
+            incarnation: self.epoch,
+        })
     }
 }
 impl Peer {
@@ -371,14 +385,7 @@ impl Peer {
         };
         self.node.contact(id)?;
         if let Some(ref inv) = result {
-            ensure(
-                inv.revision == hash(&serde_json::to_vec(&(id, &inv.models))?)
-                    && inv
-                        .models
-                        .iter()
-                        .all(|m| m.id == format!("sha256:{}", m.artifact.digest())),
-                "inventory identity",
-            )?;
+            inv.valid(id)?;
         } else {
             ensure(known.is_some(), "missing snapshot")?;
         }
@@ -407,5 +414,84 @@ impl Node {
         *self.catalog.lock().unwrap() = Some(catalog);
         self.sweep_idle(true);
         Ok(stats)
+    }
+}
+
+impl Inventory {
+    fn valid(&self, id: &str) -> Result<()> {
+        ensure(
+            self.models.len() <= 2
+                && self.models.windows(2).all(|p| p[0].id < p[1].id)
+                && self.revision
+                    == hash(&serde_json::to_vec(&(id, self.incarnation, &self.models))?)
+                && self
+                    .models
+                    .iter()
+                    .all(|m| m.id == format!("sha256:{}", m.artifact.digest())),
+            "inventory identity",
+        )
+    }
+}
+impl Node {
+    pub(super) fn delta(&self, id: &str, base: Option<String>) -> Result<Msg> {
+        let current = self.inventory(id)?;
+        let book = self.book.lock().unwrap();
+        ensure(book.contains_key(id), "revoked")?;
+        let mut sent = self.sent.lock().unwrap();
+        let old = sent.insert(id.to_owned(), current.clone());
+        let Some(prior) = old.filter(|v| Some(&v.revision) == base.as_ref()) else {
+            return Ok(Msg::InventoryResult(Some(current)));
+        };
+        let removed = prior
+            .models
+            .iter()
+            .filter(|m| !current.models.iter().any(|v| v.id == m.id))
+            .map(|v| v.id.clone())
+            .collect();
+        let updated = current
+            .models
+            .into_iter()
+            .filter(|m| !prior.models.contains(m))
+            .collect();
+        Ok(Msg::Delta {
+            base: prior.revision,
+            revision: current.revision,
+            removed,
+            updated,
+        })
+    }
+}
+impl Peer {
+    pub fn sync_inventory(&self, id: &str, previous: Option<&Inventory>) -> Result<Inventory> {
+        let mut p = self.node.dial(id)?;
+        let prior = previous.filter(|v| v.valid(id).is_ok());
+        p.send(Msg::SyncInventory(prior.map(|v| v.revision.clone())))?;
+        let result = match p.recv()? {
+            Msg::InventoryResult(Some(snapshot)) => snapshot,
+            Msg::Delta {
+                base,
+                revision,
+                removed,
+                updated,
+            } => {
+                let old = prior
+                    .filter(|v| v.revision == base)
+                    .ok_or("inventory base mismatch")?;
+                let mut models = old.models.clone();
+                models
+                    .retain(|m| !removed.contains(&m.id) && !updated.iter().any(|u| u.id == m.id));
+                models.extend(updated);
+                models.sort_by(|a, b| a.id.cmp(&b.id));
+                Inventory {
+                    incarnation: old.incarnation,
+                    revision,
+                    models,
+                }
+            }
+            _ => return Err("invalid inventory message".into()),
+        };
+        self.node.contact(id)?;
+        result.valid(id)?;
+        Ok(result)
     }
 }

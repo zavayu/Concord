@@ -14,6 +14,13 @@ pub struct Envelope {
 pub enum Msg {
     Resources,
     ResourceReport(Resources),
+    SyncInventory(Option<String>),
+    Delta {
+        base: String,
+        revision: String,
+        removed: Vec<String>,
+        updated: Vec<ModelInfo>,
+    },
     InventoryRequest {
         known: Option<String>,
     },
