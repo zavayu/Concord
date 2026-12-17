@@ -57,7 +57,9 @@ fn every_cut_and_long_prefill() {
         for (i, r) in rows.iter().enumerate() {
             let cut = if case == "long" { 12 } else { i + 1 };
             assert_eq!(r["cut"], cut);
-            assert_eq!(r["positions"], positions);
+            let suffix = r["heldout_tokens"].as_u64().unwrap();
+            assert!(suffix > 0 && r["heldout_ppl"].as_f64().unwrap().is_finite());
+            assert_eq!(r["positions"], positions + suffix);
             assert_eq!(r["left"]["end"], cut);
             assert_eq!(r["right"]["begin"], cut);
             assert_eq!(r["left"]["kv"].as_object().unwrap().len(), 2 * cut);

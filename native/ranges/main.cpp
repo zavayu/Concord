@@ -37,6 +37,7 @@ struct Step {
     Rows boundary;
     Floats logits;
     int target = -1;
+    int heldout = -1;
 };
 
 static std::vector<Step> reference(const std::string &path, const json &gold,
@@ -70,6 +71,14 @@ static std::vector<Step> reference(const std::string &path, const json &gold,
     }
     for (size_t i = 1; i < ids.size(); ++i)
         run({ids[i - 1]}, int(i));
+    // Score independent text conditioned on the complete fixture transcript.
+    auto suffix = full.tokenize(" The red boat sailed across the quiet lake.");
+    int previous = ids.back();
+    for (int token : suffix) {
+        run({previous}, -1);
+        steps.back().heldout = token;
+        previous = token;
+    }
     return steps; // Release full weights and KV before loading any stages.
 }
 
@@ -106,6 +115,8 @@ static json compare(const std::string &path, const std::vector<Step> &steps, int
     Stage right(path, {cut, blocks}, 1024 * MiB);
     double hidden = 0, logits = 0, nll = 0, ref_nll = 0, overlap = 1;
     size_t positions = 0, count = 0;
+    size_t heldout = 0;
+    double held_loss = 0, ref_held_loss = 0;
     for (const auto &step : steps) {
         auto activation = left.forward(step.input);
         hidden = std::max(hidden, max_error(activation, step.boundary.at(cut)));
@@ -117,6 +128,11 @@ static json compare(const std::string &path, const std::vector<Step> &steps, int
             matches += top.count(id) ? 1 : 0;
         overlap = std::min(overlap, matches / 5);
         positions += step.input.size();
+        if (step.heldout >= 0) {
+            held_loss += loss(scores, step.heldout);
+            ref_held_loss += loss(step.logits, step.heldout);
+            ++heldout;
+        }
         if (step.target >= 0) {
             if (limits.at("require_exact_greedy_ids").get<bool>())
                 check(greedy(scores) == step.target,
@@ -127,7 +143,10 @@ static json compare(const std::string &path, const std::vector<Step> &steps, int
         }
     }
     double drift = std::abs(nll - ref_nll) / count;
+    check(heldout > 0, "missing held-out suffix");
+    double held_drift = std::abs(held_loss - ref_held_loss) / heldout;
     check(hidden <= limits.at("max_abs_boundary").get<double>() &&
+              held_drift <= limits.at("max_abs_log_perplexity").get<double>() &&
               logits <= limits.at("max_abs_logit").get<double>() &&
               drift <= limits.at("max_abs_log_perplexity").get<double>() &&
               overlap >= limits.at("min_top5_overlap").get<double>(),
@@ -141,6 +160,9 @@ static json compare(const std::string &path, const std::vector<Step> &steps, int
             {"max_abs_logit", logits},
             {"min_top5_overlap", overlap},
             {"trajectory_ppl", std::exp(nll / count)},
+            {"heldout_tokens", heldout},
+            {"heldout_ppl", std::exp(held_loss / heldout)},
+            {"heldout_abs_log_ppl_delta", held_drift},
             {"abs_log_ppl_delta", drift},
             {"left", left.telemetry},
             {"right", right.telemetry}};
@@ -215,12 +237,18 @@ static json exercise() {
     Trace trace;
     trace.cuts = {1, 23};
     Tokens ids;
+    Tokens oracle_free;
     std::vector<Floats> expected;
     {
         Stage oracle(path, {0, blocks}, 1024 * MiB, &trace);
         ids = oracle.tokenize(text);
         for (size_t i = 0; i + 1 < ids.size(); ++i)
             expected.push_back(oracle.forward({ids[i]}));
+        int token = ids.back();
+        for (int i = 0; i < 8; ++i) {
+            token = greedy(oracle.forward({token}));
+            oracle_free.push_back(token);
+        }
     }
     Stage first(path, {0, 1}, 512 * MiB), middle(path, {1, 23}, 512 * MiB),
         last(path, {23, 24}, 512 * MiB);
@@ -244,6 +272,7 @@ static json exercise() {
         token = greedy(step(token));
         free_run.push_back(token);
     }
+    check(free_run == oracle_free, "free generation diverged");
     return {{"heldout_tokens", expected.size()},
             {"oracle_ppl", std::exp(full / n)},
             {"three_stage_ppl", std::exp(staged / n)},
