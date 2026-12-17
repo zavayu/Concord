@@ -100,6 +100,7 @@ pub enum Phase {
     Running,
 }
 pub(super) struct Lease {
+    pub(super) warm: Option<residency::Warm>,
     caller: String,
     binding: String,
     generation: u64,
@@ -128,6 +129,7 @@ impl Peer {
             "invalid resource limits",
         )?;
         *self.node.limits.lock().unwrap() = limits;
+        self.node.sweep_idle(true);
         Ok(())
     }
     pub fn pool_status(&self) -> PoolStatus {
@@ -141,34 +143,49 @@ impl Peer {
         };
         if let Some(l) = slot.as_ref() {
             status.phase = Some(l.phase);
-            if l.phase == Phase::Running {
+            if l.phase == Phase::Running || l.warm.is_some() {
                 status.live = l.demand
             } else {
                 status.pending = l.demand
             }
         }
+        if slot.is_none()
+            && let Some(w) = self.node.idle.lock().unwrap().as_ref()
+        {
+            status.live = w.demand;
+        }
         status
     }
 }
 impl Node {
-    pub(super) fn admit(&self, caller: &str, demand: Demand) -> Result<()> {
+    pub(super) fn admit(&self, caller: &str, demand: Demand, warm: bool) -> Result<()> {
         let limits = self.effective_limits();
         ensure(
             caller == self.id || !limits.battery || limits.share_on_battery,
             "sharing paused on battery",
         )?;
         ensure(
-            demand.host <= limits.host.available(0, 0)
-                && demand.device <= limits.device.available(0, 0),
+            [(limits.host, demand.host), (limits.device, demand.device)]
+                .iter()
+                .all(|(b, bytes)| {
+                    *bytes == 0
+                        || if warm {
+                            *bytes <= b.cap && b.free.is_none_or(|f| f >= b.headroom)
+                        } else {
+                            *bytes <= b.available(0, 0)
+                        }
+                }),
             "insufficient memory budget",
         )
     }
     pub(super) fn prepare(&self, plan: &Plan, span: &Span, local: bool) -> Result<Guard<'_>> {
         let demand = span.demand(plan.artifact)?;
-        self.admit(&plan.origin, demand)?;
-        let guard = self.reserve()?;
+        let guard = self.claim()?;
+        let warm = self.take_idle(plan, span);
+        self.admit(&plan.origin, demand, warm.is_some())?;
         let generation = self.generation.fetch_add(1, Ordering::Relaxed);
         *self.lease.lock().unwrap() = Some(Lease {
+            warm,
             caller: plan.origin.clone(),
             binding: plan.binding(),
             generation,
@@ -219,7 +236,7 @@ impl Guard<'_> {
             l.generation == generation && Instant::now() < l.expires && l.phase == Phase::Prepared,
             "stale commit",
         )?;
-        self.0.admit(&l.caller, l.demand)?;
+        self.0.admit(&l.caller, l.demand, l.warm.is_some())?;
         l.phase = Phase::Committed;
         l.expires = Instant::now() + TTL;
         Ok(())
@@ -296,6 +313,7 @@ pub(super) fn watchdog(node: Arc<Node>) -> thread::JoinHandle<()> {
     thread::spawn(move || {
         loop {
             thread::park_timeout(Duration::from_millis(100));
+            node.sweep_idle(false);
             let stopping = node.stop.load(Ordering::Acquire);
             if let Some(l) = node.lease.lock().unwrap().as_mut()
                 && !l.local

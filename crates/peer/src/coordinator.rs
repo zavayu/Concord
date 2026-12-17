@@ -221,11 +221,10 @@ impl Peer {
         )?;
         let pool = self.node.pool;
         ensure(plan.stages[0].pool == pool, "wrong local pool")?;
-        let (mut w, bytes) = self
-            .node
-            .load_model(plan.artifact, self.id(), pool, 0, 24)?;
+        let (mut w, bytes, reused) = guard.load(plan, &plan.stages[0])?;
         guard.running(bytes)?;
         let mut stats = Stats {
+            reused,
             end: 24,
             pool,
             estimated_device: (!pool.cpu()).then_some(bytes),
@@ -262,7 +261,7 @@ impl Peer {
             }
         }
         let elapsed_us = start.elapsed().as_micros();
-        w.shutdown()?;
+        guard.finish(plan, &plan.stages[0], w, bytes)?;
         Ok(Report {
             stages: vec![stats],
             prompt_tokens: ids.len(),

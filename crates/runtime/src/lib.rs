@@ -112,7 +112,25 @@ pub enum Device {
     Vulkan,
     Cuda,
 }
+/// Only a reset process worker can cross threads. Direct FFI state stays thread-local.
+pub struct ParkedWorker(Session);
+// SAFETY: construction below excludes direct native pointers. The only raw
+// pointer in a worker points into its process-wide mapping, owned by its slot.
+// The last exchange has completed and ownership moves exclusively on resume.
+unsafe impl Send for ParkedWorker {}
+impl ParkedWorker {
+    pub fn resume(self) -> Session {
+        self.0
+    }
+}
 impl Session {
+    pub fn park(mut self) -> io::Result<ParkedWorker> {
+        if !matches!(self.backend, Some(Backend::Worker(_))) || self.span.is_none() {
+            return Err(bad("not a loaded worker"));
+        }
+        self.reset()?;
+        Ok(ParkedWorker(self))
+    }
     #[cfg(feature = "fault-tests")]
     pub fn test_kill(&mut self) -> io::Result<()> {
         match &mut self.backend {

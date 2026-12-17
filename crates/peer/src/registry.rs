@@ -120,7 +120,7 @@ fn digest(fd: &mut File) -> Result<String> {
     Ok(format!("{:x}", h.finalize()))
 }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 pub(super) struct Entry {
     root: PathBuf,
     path: PathBuf,
@@ -331,6 +331,7 @@ impl Peer {
         self.node.save_rules(&rules)?;
         *active = rules;
         drop(active);
+        self.evict_idle();
         self.node.qualified.lock().unwrap().clear();
         Ok(())
     }
@@ -404,6 +405,7 @@ impl Node {
         let (catalog, stats) =
             Catalog::scan(roots.unwrap_or(&previous.roots), &self.models, &previous)?;
         *self.catalog.lock().unwrap() = Some(catalog);
+        self.sweep_idle(true);
         Ok(stats)
     }
 }

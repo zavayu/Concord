@@ -90,3 +90,41 @@ fn discovered_alias_and_withdrawal() -> Result<()> {
     assert_eq!(b.reconcile(roots)?.rejected, 1);
     Ok(())
 }
+
+#[test]
+#[ignore = "requires CPU worker and pinned model"]
+fn reuse_resets_kv_and_evicts() -> Result<()> {
+    let (a, b) = peers()?;
+    let dir = Scratch::new(a.id())?;
+    fs::hard_link(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../models/qwen.gguf"),
+        dir.0.join("model.gguf"),
+    )?;
+    b.reconcile(std::slice::from_ref(&dir.0))?;
+    b.retain_for(Duration::from_secs(30));
+    let run = || -> Result<_> {
+        let mut ids = vec![];
+        let r = a.generate(Artifact::Qwen, vec![b.span(0, 24)], "Hello", 3, |id, _| {
+            ids.push(id);
+            Ok(())
+        })?;
+        Ok((r.stages[0].reused, ids))
+    };
+    let (reused, ids) = run()?;
+    assert!(!reused && !ids.is_empty());
+    assert_eq!(b.pool_status().live, b.span(0, 24).demand(Artifact::Qwen)?);
+    assert_eq!(run()?, (true, ids));
+    let mut limits = Limits::default();
+    limits.host.free = Some(0);
+    b.configure_limits(limits)?;
+    assert_eq!(b.pool_status().live, Demand::default());
+    b.configure_limits(Limits::default())?;
+    assert!(!run()?.0);
+    b.retain_for(Duration::from_millis(100));
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while b.pool_status().live != Demand::default() {
+        assert!(Instant::now() < deadline);
+        thread::sleep(Duration::from_millis(20));
+    }
+    Ok(())
+}

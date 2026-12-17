@@ -136,10 +136,10 @@ impl Node {
         ensure(matches!(ctl.recv()?, Msg::Load), "expected load")?;
         authorized()?;
         guard.check()?;
-        let (mut worker, bytes) =
-            self.load_model(plan.artifact, &plan.origin, self.pool, span.begin, span.end)?;
+        let (mut worker, bytes, reused) = guard.load(&plan, span)?;
         guard.running(bytes)?;
         let mut stats = Stats {
+            reused,
             begin: span.begin,
             end: span.end,
             pool: self.pool,
@@ -242,7 +242,7 @@ impl Node {
             })?;
         }
         stats.data_headers = input.iter().chain(output.iter()).map(|p| p.headers).sum();
-        worker.shutdown()?;
+        guard.finish(&plan, span, worker, bytes)?;
         drop(guard);
         ctl.send(Msg::Released(stats))
     }

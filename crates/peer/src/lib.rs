@@ -20,6 +20,7 @@ mod queue;
 pub use queue::{QueueError, QueueOptions};
 mod capacity;
 mod registry;
+mod residency;
 pub use registry::{Inventory, ModelInfo, ModelWatch, Scan, Sharing};
 mod coordinator;
 pub use capacity::verified_capacity_model;
@@ -225,6 +226,8 @@ pub struct Stats {
     pub activation_out: usize,
     pub data_headers: usize,
     pub estimated_cpu: u64,
+    #[serde(default)]
+    pub reused: bool,
 }
 #[derive(Clone)]
 pub struct Contact {
@@ -285,6 +288,8 @@ struct Node {
     cpu_sample: Mutex<Option<(u64, u64)>>,
     limits: Mutex<Limits>,
     lease: Mutex<Option<admission::Lease>>,
+    idle: Mutex<Option<residency::Warm>>,
+    retention: Mutex<Duration>,
     generation: AtomicU64,
     queue: Mutex<Vec<queue::Waiter>>,
     busy: AtomicBool,
@@ -311,6 +316,11 @@ impl Drop for Guard<'_> {
 }
 impl Node {
     fn reserve(&self) -> Result<Guard<'_>> {
+        let guard = self.claim()?;
+        self.idle.lock().unwrap().take();
+        Ok(guard)
+    }
+    fn claim(&self) -> Result<Guard<'_>> {
         if self.busy.swap(true, Ordering::Acquire) {
             return Err(QueueError::Busy.into());
         }
@@ -405,6 +415,8 @@ impl Peer {
             cpu_sample: Mutex::default(),
             limits: Mutex::default(),
             lease: Mutex::default(),
+            idle: Mutex::default(),
+            retention: Mutex::default(),
             generation: (base + 1).into(),
             queue: Mutex::default(),
             busy: false.into(),
@@ -474,6 +486,7 @@ impl Peer {
         book.remove(id);
         let result = self.node.save_contact(id, None);
         drop(book);
+        self.evict_idle();
         self.node.qualified.lock().unwrap().clear();
         self.node.trials.lock().unwrap().remove(id);
         result
