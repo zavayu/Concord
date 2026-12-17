@@ -2,7 +2,7 @@
 
 Concord is a distributed inference engine for running a chosen language model across trusted computers. The client connects to its own machine. Concord decides whether to use local hardware, another computer, or a layer split across several peers.
 
-**Status · M2 complete.** A Rust supervisor runs Qwen CPU stages in separate C++ processes using shared memory on Windows and Linux. Each stage loads its assigned layers and keeps its own KV cache. The [shared-memory experiment](ipc-bench/README.md) remains separate. The distributed service and `concord` CLI are still planned.
+**Status · M3 complete on loopback.** Concord streams real Qwen CPU completions locally, on another authenticated peer or across a forced chain of peers. Windows and Linux tests use separate worker processes on one host. Physical GPU execution, automatic placement and the public API and CLI remain planned.
 
 ## Start here
 
@@ -11,6 +11,7 @@ Concord is a distributed inference engine for running a chosen language model ac
 | [M0 runbook and evidence](docs/m0.md) | Build the oracle, fetch verified fixtures and check numerical results |
 | [M1 runbook and evidence](docs/m1.md) | Verify every layer split and measure isolated stage memory |
 | [M2 runbook and benchmarks](docs/m2.md) | Run supervised workers, test crash recovery and compare against direct FFI |
+| [M3 authenticated peer tests](docs/m3.md) | Stream a split completion, verify independent processes and inspect traffic |
 | [Backend decision](docs/m0-backend.md) | Review dependency pins, operator scope and selective-loading patch points |
 | [Engineering specification](docs/specification.md) | Understand scope, invariants, placement, resource policy and interfaces |
 | [Runtime and peer contracts](docs/contracts.md) | Implement interoperable workers, leases, tensor transport and recovery |
@@ -19,7 +20,7 @@ Concord is a distributed inference engine for running a chosen language model ac
 
 The specification governs product behavior. The contracts refine it. The plan tracks delivery. Change these together when a decision changes. Historical documents describe only their tagged revision.
 
-**Next engineering task** — M3 will connect authenticated peers and validate split inference over loopback before testing physical machines. The decisive capacity test is a model that fits only when at least two peers contribute memory.
+**Next engineering task** — M4 will validate Vulkan and CUDA execution and measure the capacity of two physical computers. The decisive capacity test is a model that fits only when at least two peers contribute memory.
 
 ## Contributing
 

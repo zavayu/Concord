@@ -2,7 +2,7 @@
 
 Revision 0.1 · 2026-12-16 · First native release
 
-This document defines target behavior. “Must” denotes acceptance criteria, “should” a preference and “may” an option. Numeric defaults, algorithms and wire fields are proposed starting points to validate. See [contracts](contracts.md) for interfaces and [delivery plan](implementation.md) for evidence. The [CPU reference](m0.md), [selective CPU stages](m1.md) and [supervised workers](m2.md) run locally. The [IPC experiment](../ipc-bench/README.md) remains separate.
+This document defines target behavior. “Must” denotes acceptance criteria, “should” a preference and “may” an option. Numeric defaults, algorithms and wire fields are proposed starting points to validate. See [contracts](contracts.md) for interfaces and [delivery plan](implementation.md) for evidence. The [CPU reference](m0.md), [selective CPU stages](m1.md), [supervised workers](m2.md) and [authenticated loopback peers](m3.md) run locally. The [IPC experiment](../ipc-bench/README.md) remains separate.
 
 ## 1. Product contract
 

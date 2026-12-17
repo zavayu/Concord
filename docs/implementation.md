@@ -1,6 +1,6 @@
 # Concord implementation plan
 
-Revision 0.4 · 2026-12-16 · M0 through M2 passed locally. M3–M7 remain open. The [IPC spike](../ipc-bench/README.md) is evidence for M2 only. The [archived Python results](retirement.md) are a historical comparison.
+Revision 0.5 · 2026-12-16 · M0 through M3 passed locally. M4–M7 remain open. The [IPC spike](../ipc-bench/README.md) is evidence for M2 only. The [archived Python results](retirement.md) are a historical comparison.
 
 Use [C1–C7](specification.md) as product requirements and [contracts](contracts.md) for behavior. Work in small, reviewable commits. For each milestone record revision, dependencies, commands, test results, raw local evidence location, sanitized summary, failures and unresolved platform gaps. Change a gate only through a documented decision. Dates depend on hardware access and upstream integration.
 
@@ -55,7 +55,7 @@ Create modules as needed. Avoid empty scaffolding. Commit Rust lockfiles, native
 
 ### M3 — Authenticated peers and real split · C1, C2, C5, C6
 
-Depends on M2. Start with explicit loopback addresses and test credentials. Require encrypted authenticated transport before leaving loopback.
+**Passed on loopback on Windows and Linux under WSL2.** See [M3 results and reproduction](m3.md). Explicit test credentials and mutual TLS are in use. Physical network tests remain open.
 
 - Implement peer identities, enrollment, revocation, version negotiation, link profiles and control/data channels. Enforce digest agreement and local policy. Use a conservative exclusive execution lock until M5.
 - Execute local, remote and forced partitioned requests through the same runtime. Reverse coordinator direction. Test two executors plus a separate origin with no local artifact. Test a three-stage CPU chain in separate processes.
@@ -135,7 +135,7 @@ For each scenario compute placement regret as `(median_auto − best_matched_man
 
 ## 4. Immediate backlog and unresolved decisions
 
-1. Build M3 authenticated loopback peers with explicit test credentials and versioned framing. Bind requests to agreed model digests.
-2. Connect supervised workers through bounded activation messages. Test both coordinator directions, downstream cancellation and a three-stage chain.
-3. Freeze peer wire version one only after the split path is measured. Physical dual-host capacity and accelerator measurements remain open.
+1. Establish desktop Vulkan support, verify actual operator placement and measure accuracy against the CPU reference.
+2. Establish laptop CUDA support, measure physical link profiles and test both heterogeneous split orders.
+3. Validate physical GPU and aggregate memory capacity. Retain M3 version one as a loopback baseline until cross-device validation.
 4. Resolve production pairing library, profile freshness, admission margins, model-family expansion and release license in small decision records with test evidence.

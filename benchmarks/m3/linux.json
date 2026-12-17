@@ -1,0 +1,334 @@
+{
+  "a_to_b": {
+    "median_ping_us": 74,
+    "upload_65536_us": 210
+  },
+  "b_to_a": {
+    "median_ping_us": 73,
+    "upload_65536_us": 169
+  },
+  "local": {
+    "control_bytes": 0,
+    "elapsed_us": 2013698,
+    "first_us": 1241574,
+    "generated": 32,
+    "init_control_bytes": 0,
+    "prompt_tokens": 39,
+    "stages": [
+      {
+        "activation_in": 0,
+        "activation_out": 0,
+        "begin": 0,
+        "calls": 32,
+        "data_headers": 0,
+        "end": 24,
+        "estimated_cpu": 611281408,
+        "positions": 70
+      }
+    ]
+  },
+  "long": {
+    "control_bytes": 93217,
+    "elapsed_us": 16442887,
+    "first_us": 12944900,
+    "generated": 128,
+    "init_control_bytes": 2384,
+    "prompt_tokens": 1121,
+    "stages": [
+      {
+        "activation_in": 0,
+        "activation_out": 4472832,
+        "begin": 0,
+        "calls": 130,
+        "data_headers": 24181,
+        "end": 12,
+        "estimated_cpu": 332778496,
+        "positions": 1248
+      },
+      {
+        "activation_in": 4472832,
+        "activation_out": 0,
+        "begin": 12,
+        "calls": 130,
+        "data_headers": 24181,
+        "end": 24,
+        "estimated_cpu": 379166208,
+        "positions": 1248
+      }
+    ]
+  },
+  "loopback": true,
+  "origin": {
+    "control_bytes": 23961,
+    "elapsed_us": 1902733,
+    "first_us": 1058695,
+    "generated": 32,
+    "init_control_bytes": 2382,
+    "prompt_tokens": 39,
+    "stages": [
+      {
+        "activation_in": 0,
+        "activation_out": 250880,
+        "begin": 0,
+        "calls": 32,
+        "data_headers": 6046,
+        "end": 12,
+        "estimated_cpu": 332778496,
+        "positions": 70
+      },
+      {
+        "activation_in": 250880,
+        "activation_out": 0,
+        "begin": 12,
+        "calls": 32,
+        "data_headers": 6046,
+        "end": 24,
+        "estimated_cpu": 379166208,
+        "positions": 70
+      }
+    ]
+  },
+  "platform": "linux",
+  "remote": {
+    "control_bytes": 12734,
+    "elapsed_us": 2704490,
+    "first_us": 1444068,
+    "generated": 32,
+    "init_control_bytes": 1095,
+    "prompt_tokens": 39,
+    "stages": [
+      {
+        "activation_in": 0,
+        "activation_out": 0,
+        "begin": 0,
+        "calls": 32,
+        "data_headers": 0,
+        "end": 24,
+        "estimated_cpu": 611281408,
+        "positions": 70
+      }
+    ]
+  },
+  "reverse": {
+    "control_bytes": 12734,
+    "elapsed_us": 1974970,
+    "first_us": 1187653,
+    "generated": 32,
+    "init_control_bytes": 1095,
+    "prompt_tokens": 39,
+    "stages": [
+      {
+        "activation_in": 0,
+        "activation_out": 0,
+        "begin": 0,
+        "calls": 32,
+        "data_headers": 0,
+        "end": 24,
+        "estimated_cpu": 611281408,
+        "positions": 70
+      }
+    ]
+  },
+  "reverse_split": {
+    "control_bytes": 23961,
+    "elapsed_us": 2084275,
+    "first_us": 1210644,
+    "generated": 32,
+    "init_control_bytes": 2382,
+    "prompt_tokens": 39,
+    "stages": [
+      {
+        "activation_in": 0,
+        "activation_out": 250880,
+        "begin": 0,
+        "calls": 32,
+        "data_headers": 6046,
+        "end": 12,
+        "estimated_cpu": 332778496,
+        "positions": 70
+      },
+      {
+        "activation_in": 250880,
+        "activation_out": 0,
+        "begin": 12,
+        "calls": 32,
+        "data_headers": 6046,
+        "end": 24,
+        "estimated_cpu": 379166208,
+        "positions": 70
+      }
+    ]
+  },
+  "split": {
+    "control_bytes": 23961,
+    "elapsed_us": 2107992,
+    "first_us": 1188577,
+    "generated": 32,
+    "init_control_bytes": 2382,
+    "prompt_tokens": 39,
+    "stages": [
+      {
+        "activation_in": 0,
+        "activation_out": 250880,
+        "begin": 0,
+        "calls": 32,
+        "data_headers": 6046,
+        "end": 12,
+        "estimated_cpu": 332778496,
+        "positions": 70
+      },
+      {
+        "activation_in": 250880,
+        "activation_out": 0,
+        "begin": 12,
+        "calls": 32,
+        "data_headers": 6046,
+        "end": 24,
+        "estimated_cpu": 379166208,
+        "positions": 70
+      }
+    ]
+  },
+  "three": {
+    "control_bytes": 35370,
+    "elapsed_us": 2019210,
+    "first_us": 1213783,
+    "generated": 32,
+    "init_control_bytes": 3855,
+    "prompt_tokens": 39,
+    "stages": [
+      {
+        "activation_in": 0,
+        "activation_out": 250880,
+        "begin": 0,
+        "calls": 32,
+        "data_headers": 6046,
+        "end": 1,
+        "estimated_cpu": 206188288,
+        "positions": 70
+      },
+      {
+        "activation_in": 250880,
+        "activation_out": 250880,
+        "begin": 1,
+        "calls": 32,
+        "data_headers": 12092,
+        "end": 23,
+        "estimated_cpu": 350343936,
+        "positions": 70
+      },
+      {
+        "activation_in": 250880,
+        "activation_out": 0,
+        "begin": 23,
+        "calls": 32,
+        "data_headers": 6046,
+        "end": 24,
+        "estimated_cpu": 256075776,
+        "positions": 70
+      }
+    ]
+  },
+  "tied": {
+    "control_bytes": 23968,
+    "elapsed_us": 2996276,
+    "first_us": 2001520,
+    "generated": 32,
+    "init_control_bytes": 2382,
+    "prompt_tokens": 38,
+    "stages": [
+      {
+        "activation_in": 0,
+        "activation_out": 247296,
+        "begin": 0,
+        "calls": 32,
+        "data_headers": 6046,
+        "end": 12,
+        "estimated_cpu": 383828992,
+        "positions": 69
+      },
+      {
+        "activation_in": 247296,
+        "activation_out": 0,
+        "begin": 12,
+        "calls": 32,
+        "data_headers": 6046,
+        "end": 24,
+        "estimated_cpu": 379166208,
+        "positions": 69
+      }
+    ]
+  },
+  "isolated": [
+    {
+      "stages": [
+        {
+          "begin": 0,
+          "end": 12,
+          "calls": 32,
+          "positions": 70,
+          "activation_in": 0,
+          "activation_out": 250880,
+          "data_headers": 6046,
+          "estimated_cpu": 332778496
+        },
+        {
+          "begin": 12,
+          "end": 24,
+          "calls": 32,
+          "positions": 70,
+          "activation_in": 250880,
+          "activation_out": 0,
+          "data_headers": 6046,
+          "estimated_cpu": 379166208
+        }
+      ],
+      "prompt_tokens": 39,
+      "generated": 32,
+      "init_control_bytes": 2382,
+      "control_bytes": 23961,
+      "first_us": 1067920,
+      "elapsed_us": 1929286
+    },
+    {
+      "stages": [
+        {
+          "begin": 0,
+          "end": 1,
+          "calls": 32,
+          "positions": 70,
+          "activation_in": 0,
+          "activation_out": 250880,
+          "data_headers": 6046,
+          "estimated_cpu": 206188288
+        },
+        {
+          "begin": 1,
+          "end": 23,
+          "calls": 32,
+          "positions": 70,
+          "activation_in": 250880,
+          "activation_out": 250880,
+          "data_headers": 12092,
+          "estimated_cpu": 350343936
+        },
+        {
+          "begin": 23,
+          "end": 24,
+          "calls": 32,
+          "positions": 70,
+          "activation_in": 250880,
+          "activation_out": 0,
+          "data_headers": 6046,
+          "estimated_cpu": 256075776
+        }
+      ],
+      "prompt_tokens": 39,
+      "generated": 32,
+      "init_control_bytes": 3855,
+      "control_bytes": 35370,
+      "first_us": 1136362,
+      "elapsed_us": 1936395
+    }
+  ]
+}

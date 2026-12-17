@@ -72,6 +72,8 @@ The coordinator and each executor must be paired. Direct activation links additi
 
 ## 3. Control and execution state
 
+The [M3 loopback protocol](m3.md) implements explicit enrollment, mutual TLS, one compatible plan version, ordered control and direct tensor channels. Its exclusive slot lasts for the control connection. The renewable lease and inventory contracts below describe later work.
+
 Use a versioned, length-bounded schema. Envelope fields include protocol major/minor, peer incarnation, request ID, attempt, plan digest, message kind and sequence. Reject unknown required features before admission. Authenticate using the connection identity. Never rely solely on a node ID in the payload.
 
 | Operation | Required behavior |
@@ -104,7 +106,7 @@ Each coordinator maintains bounded FIFO queues with cancellation, deadlines, agi
 
 A plan fixes artifact and tokenizer identities, build compatibility, sampler owner, effective context, prefill chunking, endpoint owners, ordered half-open block intervals, device pools, precision, link routes and peak reservations. Hash a canonical representation. Validate coverage of [0, layer_count) exactly once in order. Reject gaps, overlaps, inconsistent dimensions and unsupported tensor layouts.
 
-Example for a 24-block dense model with tied input/output weights:
+M3 places the head and sampler on the final block owner and returns token IDs and decoded pieces to the origin. The example below illustrates an alternative for a 24-block dense model with tied input/output weights.
 
 ```text
 Origin C coordinates. A owns tokenizer, embeddings, blocks [0,16), head and sampler.
