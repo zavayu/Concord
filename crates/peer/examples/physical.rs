@@ -1,5 +1,5 @@
 //! Explicit private-network qualification harness; commands arrive only on local stdin.
-use concord_peer::{Artifact, Contact, Peer, Pool, Result, Span};
+use concord_peer::{Artifact, Case, Contact, Peer, Pool, Result, Span};
 use serde::Deserialize;
 use serde_json::json;
 use std::{
@@ -19,6 +19,13 @@ enum Command {
     },
     Profile {
         pin: String,
+    },
+    Qualify {
+        pin: String,
+        other: Pool,
+        first: bool,
+        case: Case,
+        cut: u8,
     },
     Generate {
         stages: Vec<Span>,
@@ -66,6 +73,15 @@ fn main() -> Result<()> {
                 }
                 Command::Profile { pin } => {
                     json!({"event":"profile", "profile":peer.profile(&pin)?})
+                }
+                Command::Qualify {
+                    pin,
+                    other,
+                    first,
+                    case,
+                    cut,
+                } => {
+                    json!({"event":"qualification","report":peer.qualify(&pin,other,first,case,cut)?})
                 }
                 Command::Generate { stages, artifact } => {
                     let mut ids = vec![];

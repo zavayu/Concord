@@ -61,7 +61,7 @@ impl Peer {
     ) -> Result<Report> {
         let start = Instant::now();
         let plan = self.plan(artifact, stages, limit);
-        plan.validate()?;
+        plan.validate_on(Some(&self.node))?;
         ensure(prompt.len() <= 60000 && !prompt.contains("<|"), "prompt")?;
         if plan.stages.len() == 1 && plan.stages[0].peer == self.id() {
             return self.local(&plan, prompt, emit, start);

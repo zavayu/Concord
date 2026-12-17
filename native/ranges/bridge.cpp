@@ -40,7 +40,7 @@ struct Session {
             std::memcpy(data, src, f.bytes);
         };
         if (f.op != Tokenize && f.op != Chat && f.op != Piece && f.op != Forward &&
-            f.op != Transfer)
+            f.op != Transfer && f.op != Scores)
             shape(0, 0, 0);
         if (f.op != Load && f.op != LoadVulkan && f.op != LoadCuda && f.op != Inspect)
             check(!f.first && !f.end && !f.aux, "reserved");
@@ -90,8 +90,10 @@ struct Session {
             output(1, ids.size(), 1, ids.data());
             break;
         }
+        case Scores:
         case Forward: {
             check(stage && f.rows && f.rows <= 512, "batch");
+            check(f.op != Scores || span.head(), "scores require projection");
             shape(span.input() ? 1 : 2, f.rows, span.input() ? 1 : width);
             Tokens ids;
             Floats input;
@@ -104,7 +106,9 @@ struct Session {
             }
             auto values = stage->forward(ids, input);
             f.aux = stage->telemetry.at("positions").get<size_t>();
-            if (span.head()) {
+            if (f.op == Scores)
+                output(2, 1, vocab, values.data());
+            else if (span.head()) {
                 auto id = greedy(values);
                 output(1, 1, 1, &id);
             } else

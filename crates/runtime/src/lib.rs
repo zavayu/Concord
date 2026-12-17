@@ -205,6 +205,12 @@ impl Session {
             2 | 3 | 12 | 13 => aux > 0 && aux <= 1 << 30,
             4 | 10 => aux == 0 && t == 1 && (1..=2048).contains(&r) && c == 1 && n == 4 * r,
             11 => aux <= 1 && t == 3 && r == 1 && c == n && n <= 512,
+            14 => {
+                self.span.is_some_and(|(_, end)| end == 24)
+                    && [t, r, c, n] == [2, 1, 151936, 151936 * 4]
+                    && aux == self.position + rows
+                    && aux <= 2048
+            }
             5 => {
                 let head = self.span.ok_or_else(|| bad("no stage"))?.1 == 24;
                 let expected = if head {
@@ -291,6 +297,19 @@ impl Session {
     pub fn rows(&mut self, v: &[f32]) -> io::Result<Output> {
         self.forward(2, v.len() / WIDTH, WIDTH, bytemuck::cast_slice(v))
     }
+    /// Qualification only. Scores stay on the projection host.
+    pub fn scores(&mut self, input: ScoreInput<'_>) -> io::Result<Vec<f32>> {
+        let (shape, payload): (_, &[u8]) = match input {
+            ScoreInput::Tokens(v) => ([1, v.len() as u64, 1], bytemuck::cast_slice(v)),
+            ScoreInput::Rows(v) => (
+                [2, (v.len() / WIDTH) as u64, WIDTH as u64],
+                bytemuck::cast_slice(v),
+            ),
+        };
+        let (pos, data) = self.command(14, shape, payload, [0; 3])?;
+        self.position = pos;
+        Ok(bytemuck::pod_collect_to_vec(&data))
+    }
     fn forward(&mut self, t: u64, r: usize, c: usize, v: &[u8]) -> io::Result<Output> {
         let (pos, data) = self.command(5, [t, r as u64, c as u64], v, [0; 3])?;
         self.position = pos;
@@ -309,6 +328,11 @@ impl Session {
         )?;
         Ok(bytemuck::pod_collect_to_vec(&data))
     }
+}
+
+pub enum ScoreInput<'a> {
+    Tokens(&'a [i32]),
+    Rows(&'a [f32]),
 }
 
 #[cfg(test)]

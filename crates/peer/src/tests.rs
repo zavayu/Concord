@@ -288,3 +288,21 @@ fn worker_loss_on(pool: Pool) -> Result<()> {
     idle(&c);
     Ok(())
 }
+
+#[test]
+#[ignore = "requires the diagnostic CPU worker and verified Qwen"]
+fn qualify_exact_cpu_link() -> Result<()> {
+    let a = Peer::start(vec![Artifact::Qwen], true)?;
+    let b = Peer::start(vec![Artifact::Qwen], true)?;
+    pair(&a, &b)?;
+    for first in [true, false] {
+        let run = a.qualify(b.id(), Pool::Cpu, first, Case::Ocean, 12)?;
+        assert!(run.accepted);
+    }
+    assert!(
+        a.qualify(b.id(), Pool::Cuda, true, Case::Ocean, 12)
+            .is_err()
+    );
+    assert!(a.qualify(b.id(), Pool::Cpu, true, Case::Ocean, 24).is_err());
+    Ok(())
+}

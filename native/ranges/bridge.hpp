@@ -21,7 +21,8 @@ enum Op : uint64_t {
     Chat,
     Piece,
     LoadVulkan,
-    LoadCuda
+    LoadCuda,
+    Scores
 };
 #ifdef _WIN32
 #ifdef CONCORD_EXPORT

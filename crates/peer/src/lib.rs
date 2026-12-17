@@ -15,6 +15,8 @@ use std::{
     time::{Duration, Instant},
 };
 mod coordinator;
+mod qualification;
+pub use qualification::{Case, Qualification};
 mod executor;
 mod tls;
 mod wire;
@@ -155,7 +157,11 @@ impl Plan {
     fn binding(&self) -> String {
         hash(&serde_json::to_vec(self).unwrap())
     }
+    #[cfg(test)]
     fn validate(&self) -> Result<()> {
+        self.validate_on(None)
+    }
+    fn validate_on(&self, node: Option<&Node>) -> Result<()> {
         ensure(
             self.abi == abi(&self.stages)
                 && self.attempt == 1
@@ -183,10 +189,9 @@ impl Plan {
                 self.stages.len() <= 2,
                 "CUDA chains beyond two stages are unqualified",
             )?;
-            ensure(
-                !self.stages.iter().any(|s| s.pool == Pool::Vulkan),
-                "Vulkan/CUDA pairs require physical numerical qualification",
-            )?;
+            if self.stages.iter().any(|s| s.pool == Pool::Vulkan) {
+                return node.ok_or("unqualified pair")?.require_qualification(self);
+            }
             if let [left, right] = self.stages.as_slice() {
                 let rejected: serde_json::Value =
                     serde_json::from_str(include_str!("../../../fixtures/m4-cuda-rejected.json"))?;
@@ -274,6 +279,7 @@ impl Contact {
     }
 }
 struct Node {
+    qualified: Mutex<HashSet<String>>,
     pool: Pool,
     tls: tls::Identity,
     id: String,
@@ -342,6 +348,7 @@ impl Peer {
         let tls = tls::Identity::new()?;
         let id = hash(&tls.cert);
         let node = Arc::new(Node {
+            qualified: Mutex::default(),
             pool,
             tls,
             id,
@@ -407,6 +414,7 @@ impl Peer {
     }
     pub fn revoke(&self, id: &str) {
         self.node.book.lock().unwrap().remove(id);
+        self.node.qualified.lock().unwrap().clear();
     }
     pub fn span(&self, begin: u8, end: u8) -> Span {
         Span {

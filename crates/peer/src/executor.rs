@@ -4,6 +4,7 @@ const PROBE: usize = 65536;
 impl Node {
     pub fn handle(&self, mut ctl: Pipe) -> Result<()> {
         let Msg::Hello { plan } = (match ctl.recv()? {
+            Msg::Qualify(test) => return self.run_check(ctl, test, false).map(|_| ()),
             Msg::Link => {
                 let mut lock = self.pending.lock().unwrap();
                 let slot = lock.as_ref().ok_or("unsolicited link")?;
@@ -33,7 +34,7 @@ impl Node {
         }) else {
             return Err("expected hello".into());
         };
-        plan.validate()?;
+        plan.validate_on(Some(self))?;
         ensure(
             plan.origin == ctl.peer && ctl.binding == plan.binding(),
             "plan identity",
