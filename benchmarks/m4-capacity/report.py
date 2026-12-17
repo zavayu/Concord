@@ -54,6 +54,7 @@ def main():
     audit(read(HERE / "auto-rejected.json"), 27)
     audit(read(HERE / "repack-rejected.json"), 27)
     audit(read(HERE / "desktop-control.json"), 27)
+    audit(read(HERE / "cuda-vulkan-22-rejected.json"), 22)
     if len(sys.argv) == 2:
         physical = read(Path(sys.argv[1]))
         check(physical["loopback"] is False, "expected physical trial")

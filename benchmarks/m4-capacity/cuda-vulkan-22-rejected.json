@@ -1,0 +1,44 @@
+{
+  "loopback": false,
+  "profile": {
+    "median_ping_us": 3322,
+    "upload_65536_us": 15572
+  },
+  "result": {
+    "accepted": false,
+    "allocations": [
+      12917817344,
+      352321536,
+      226504804
+    ],
+    "cut": 22,
+    "estimate": 13807009792,
+    "load_us": 3231816,
+    "metrics": {
+      "boundary": 99.189453125,
+      "calls": 41,
+      "different_ids": 0,
+      "heldout": 0.06683491271519604,
+      "logit": 0.8918576240539551,
+      "mean_top5": 0.9853658536585364,
+      "min_top5": 0.8,
+      "positions": 79,
+      "relative": 0.06470533615939698,
+      "suffix": 9,
+      "targets": 32,
+      "trajectory": 0.0004827097214222407
+    },
+    "other_allocations": [
+      6927540224,
+      184549376,
+      260075520
+    ],
+    "other_load_us": 8256355,
+    "positions": 79
+  },
+  "desktop_peaks": {
+    "peak_working_set": 1420410880,
+    "dedicated": 13402025984,
+    "shared": 872910848
+  }
+}

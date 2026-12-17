@@ -6,6 +6,18 @@ The [32B artifact](https://huggingface.co/bartowski/Qwen2.5-32B-Instruct-GGUF/tr
 
 The [qualified control](../benchmarks/m4-capacity/desktop-control.json) repeated with zero maximum residual and logit errors. All 32 free tokens matched the full graph. With one CPU thread and 37 Vulkan blocks, the separate timing run took 8.254 s to the first token after reset and 24.091 s for 32 tokens, giving 1.96 tokens/s over the remaining 31 intervals. This single sample is a correctness baseline. It does not establish the fastest single-host plan. Physical CUDA/Vulkan capacity is pending.
 
+## Physical GPU result
+
+The [CUDA to Vulkan trial](../benchmarks/m4-capacity/cuda-vulkan-22-rejected.json) loaded all 64 layers and completed 41 teacher-forced calls over the LAN. All 32 greedy choices matched. Three frozen limits failed, so generation was blocked. This proves that both assigned ranges could be loaded and exercised. Sustained resident decoding remains unproven.
+
+| Metric | Observed | Maximum |
+|---|---:|---:|
+| Absolute residual error | 99.18945 | 1.45 |
+| Relative row error | 0.064705 | 0.038 |
+| Absolute mean trajectory loss difference | 0.00048271 | 0.00018 |
+
+The other five checks passed. A matching top token does not bound the rest of the distribution. The reference runs its first 27 blocks on CPU, while this placement runs the first 22 on CUDA. The measurements alone cannot isolate a particular kernel or position.
+
 ## Geometry and admission
 
 Only the original Qwen2 fixtures and this reviewed dense profile are supported. The loader checks GGUF metadata and the entire tensor directory before selective loading. The large profile has 64 blocks, hidden width 5,120, intermediate width 27,648, 40 query heads, eight KV heads and vocabulary 152,064. The 2,048-position FP16 KV cache uses 8 MiB per layer. The worker protocol now uses a 10 MiB shared slot for a full 512-row FP32 batch. Rebuild both workers and Rust clients together.
