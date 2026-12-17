@@ -10,9 +10,22 @@ $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer
 $vs = & $vswhere -latest -products '*' -version '[17.0,18.0)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
 if (!$vs) { throw 'VS 2022 C++ tools required' }
 $env:CONCORD_VCVARS = Join-Path $vs 'VC\Auxiliary\Build\vcvars64.bat'
+$cmake = Get-Command cmake.exe -ErrorAction SilentlyContinue
+if ($cmake) {
+    $env:CONCORD_CMAKE = $cmake.Source
+} else {
+    $env:CONCORD_CMAKE = Join-Path $vs 'Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe'
+    if (!(Test-Path -LiteralPath $env:CONCORD_CMAKE -PathType Leaf)) { throw 'CMake not found. Add cmake.exe to PATH or install the Visual Studio CMake tools.' }
+}
 if ($Role -eq 'laptop') {
     $gpu='m4-cuda'
-    $env:CUDA_PATH=(Resolve-Path private/toolchains/cuda-12.9.1).Path
+    $cache = 'target/m4-cuda/CMakeCache.txt'
+    if (!(Test-Path -LiteralPath $cache -PathType Leaf)) { throw 'Missing target/m4-cuda/CMakeCache.txt. Configure the laptop CUDA build using docs/m4-laptop.md.' }
+    $entry = Select-String -LiteralPath $cache -Pattern '^CMAKE_CUDA_COMPILER:[^=]+=(?<compiler>.+)$' | Select-Object -First 1
+    if (!$entry) { throw 'No CUDA compiler recorded in target/m4-cuda/CMakeCache.txt. Reconfigure the CUDA build using docs/m4-laptop.md.' }
+    $compiler = $entry.Matches[0].Groups['compiler'].Value
+    if (!(Test-Path -LiteralPath $compiler -PathType Leaf)) { throw "CUDA compiler recorded in $cache is missing: $compiler. Restore that toolkit or reconfigure the CUDA build using docs/m4-laptop.md." }
+    $env:CUDA_PATH = (Get-Item -LiteralPath $compiler).Directory.Parent.FullName
     $env:PATH="$env:CUDA_PATH\bin;$env:PATH"
     $env:CUDA_DISABLE_PTX_JIT='1'
 } else {
@@ -22,7 +35,7 @@ if ($Role -eq 'laptop') {
 foreach ($tree in 'm1',$gpu) {
     if (!(Test-Path "target/$tree/CMakeCache.txt")) { throw "Missing M4 checkpoint build target/$tree" }
     $env:CONCORD_TREE=$tree
-    & cmd.exe /d /c 'call "%CONCORD_VCVARS%" >nul && cmake --build target/%CONCORD_TREE% --target concord-worker --parallel 4'
+    & cmd.exe /d /c 'call "%CONCORD_VCVARS%" >nul && "%CONCORD_CMAKE%" --build target/%CONCORD_TREE% --target concord-worker --parallel 4'
     if ($LASTEXITCODE) { throw "Worker rebuild failed for $tree" }
 }
 cargo build --locked --release -p concord-peer --example pair

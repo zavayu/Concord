@@ -17,6 +17,8 @@ git merge --ff-only origin/codex/m4-physical
 3. Compare all four groups of the pairing code across screens. If they match, type `PAIR` on each. Otherwise close both programs. Each launch generates fresh identities. The desktop waits up to 30 minutes for the first connection.
 4. Leave both windows open until both report success or an error. The desktop prints the diagnostics. The laptop waits during this step, then coordinates its own generation runs. A failed connection may require a narrowly scoped inbound TCP rule for the partner on each machine. The launcher leaves network profiles and firewall settings untouched.
 
+The laptop launcher finds the toolkit through `CMAKE_CUDA_COMPILER` in `target/m4-cuda/CMakeCache.txt`. The original laptop checkpoint used `private/m4/cuda`, while the setup script defaults to `private/toolchains/cuda-12.9.1`. Keep the toolkit where the build expects it, or reconfigure the CUDA build if it moved. Use `-BuildOnly` to verify setup without starting pairing.
+
 The initial socket exchanges public certificates and listening ports only. The displayed code is the first 128 bits of SHA-256 over the desktop and laptop certificate fingerprints in that order. After local confirmation, both peers use mutually authenticated TLS. This test shares the two fixtures with the enrolled peer for the lifetime of the process. No shell or remote administration is needed.
 
 ## Interpretation
