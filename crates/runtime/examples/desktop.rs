@@ -16,10 +16,10 @@ fn trial(order: &str, prompt: &[i32], tokens: &[i32]) -> io::Result<Value> {
     let mut loads = vec![];
     for (index, device) in order.chars().enumerate() {
         let t = Instant::now();
-        let mut s = Session::worker_for(if device == 'v' {
-            Device::Vulkan
-        } else {
-            Device::Cpu
+        let mut s = Session::worker_for(match device {
+            'v' => Device::Vulkan,
+            'g' => Device::Cuda,
+            _ => Device::Cpu,
         })?;
         starts.push(us(t));
         let t = Instant::now();
@@ -77,6 +77,10 @@ fn trial(order: &str, prompt: &[i32], tokens: &[i32]) -> io::Result<Value> {
 }
 
 fn main() -> io::Result<()> {
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    if !args.is_empty() && args != ["--cuda"] {
+        return Err(io::Error::other("usage: desktop [--cuda]"));
+    }
     let gold: Value = serde_json::from_str(if cfg!(windows) {
         include_str!("../../../fixtures/windows.json")
     } else {
@@ -90,7 +94,11 @@ fn main() -> io::Result<()> {
         .subsec_nanos() as u64;
     let mut runs = vec![];
     for _ in 0..3 {
-        let mut cases = ["c", "v", "cv", "vc", "vv"];
+        let mut cases = if args.is_empty() {
+            ["c", "v", "cv", "vc", "vv"]
+        } else {
+            ["c", "g", "cg", "gc", "gg"]
+        };
         for i in (1..cases.len()).rev() {
             seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
             cases.swap(i, (seed >> 32) as usize % (i + 1));

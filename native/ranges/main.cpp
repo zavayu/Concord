@@ -300,10 +300,15 @@ int main(int argc, char **argv) {
             nullptr);
         llama_backend_init();
         json result;
-        if (argc == 3 &&
-            (std::string(argv[1]) == "calibrate" || std::string(argv[1]) == "accelerate"))
-            result = accelerate(argv[2], std::string(argv[1]) == "calibrate");
-        else if (argc == 2 && std::string(argv[1]) == "exercise")
+        if ((argc == 3 || argc == 4 || argc == 5) &&
+            (std::string(argv[1]) == "calibrate" || std::string(argv[1]) == "accelerate")) {
+            check(argc < 4 || std::string(argv[3]) != "CUDA" ||
+                      std::string(argv[1]) == "calibrate" || argc == 5,
+                  "CUDA sweep requires independently calibrated limits");
+            result = accelerate(argv[2], std::string(argv[1]) == "calibrate",
+                                argc >= 4 ? argv[3] : "Vulkan",
+                                argc == 5 ? argv[4] : "fixtures/m4.json");
+        } else if (argc == 2 && std::string(argv[1]) == "exercise")
             result = exercise();
         else if (argc == 6 && std::string(argv[1]) == "probe")
             result = probe(argv[2], {number(argv[3]), number(argv[4])}, number(argv[5]) * MiB);
@@ -311,7 +316,8 @@ int main(int argc, char **argv) {
             result = verify(argv[2], argc == 4 ? number(argv[3]) : -1);
         else
             throw std::runtime_error("usage: concord-ranges verify CASE [CUT] | probe MODEL BEGIN "
-                                     "END CAP_MIB | exercise");
+                                     "END CAP_MIB | exercise | calibrate CASE [Vulkan|CUDA] | "
+                                     "accelerate CASE [Vulkan|CUDA] [LIMITS_JSON]");
         llama_backend_free();
         std::cout << result.dump() << "\n";
         if (result.value("rejected", 0) > 0)

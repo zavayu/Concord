@@ -1,0 +1,36 @@
+{
+  "release": "12.9.1",
+  "source": "https://developer.download.nvidia.com/compute/cuda/redist/redistrib_12.9.1.json",
+  "components": {
+    "cuda_nvcc": {
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvcc/windows-x86_64/cuda_nvcc-windows-x86_64-12.9.86-archive.zip",
+      "sha256": "227b109663b5e57d2718bcabb24a4ba0d9d4e52d958e327dc476f7c28691be85",
+      "bytes": 126917884,
+      "version": "12.9.86"
+    },
+    "cuda_cudart": {
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_cudart/windows-x86_64/cuda_cudart-windows-x86_64-12.9.79-archive.zip",
+      "sha256": "179e9c43b0735ffe67207b3da556eb5a0c50f3047961882b7657d3b822d34ef8",
+      "bytes": 3521238,
+      "version": "12.9.79"
+    },
+    "cuda_cccl": {
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_cccl/windows-x86_64/cuda_cccl-windows-x86_64-12.9.27-archive.zip",
+      "sha256": "17aaa7c6b8f94a417d8f3261780b7e34b9cbdfab7513bce86768623b06aa28b5",
+      "bytes": 3127658,
+      "version": "12.9.27"
+    },
+    "libcublas": {
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/libcublas/windows-x86_64/libcublas-windows-x86_64-12.9.1.4-archive.zip",
+      "sha256": "d534d98b0b453a98914dbf3adf47d7e84b55037abf02f87466439e1dcef581ed",
+      "bytes": 549755186,
+      "version": "12.9.1.4"
+    },
+    "cuda_nvml_dev": {
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvml_dev/windows-x86_64/cuda_nvml_dev-windows-x86_64-12.9.79-archive.zip",
+      "sha256": "1894b70c5487a739c740929263fa3fbca80e53790647abc02b74eac024b97be8",
+      "bytes": 144955,
+      "version": "12.9.79"
+    }
+  }
+}

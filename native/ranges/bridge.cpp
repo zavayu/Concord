@@ -42,7 +42,7 @@ struct Session {
         if (f.op != Tokenize && f.op != Chat && f.op != Piece && f.op != Forward &&
             f.op != Transfer)
             shape(0, 0, 0);
-        if (f.op != Load && f.op != LoadVulkan && f.op != Inspect)
+        if (f.op != Load && f.op != LoadVulkan && f.op != LoadCuda && f.op != Inspect)
             check(!f.first && !f.end && !f.aux, "reserved");
         switch (f.op) {
         case Hello:
@@ -50,6 +50,7 @@ struct Session {
             break;
         case Inspect:
         case LoadVulkan:
+        case LoadCuda:
         case Load: {
             check(!stage && f.first < f.end && f.end <= blocks && f.aux >= 1 && f.aux <= 2, "plan");
             span = {int(f.first), int(f.end)};
@@ -58,7 +59,9 @@ struct Session {
             if (f.op == Inspect)
                 f.aux = bytes_of(inspect(path, span));
             else {
-                auto dev = f.op == LoadVulkan ? discrete_vulkan() : nullptr;
+                auto dev = f.op == LoadVulkan ? discrete_vulkan()
+                           : f.op == LoadCuda ? discrete_accelerator("CUDA")
+                                              : nullptr;
                 stage = std::make_unique<Stage>(path, span, 1024 * MiB, nullptr,
                                                 llama_init_from_model, dev);
                 f.aux =

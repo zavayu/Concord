@@ -67,8 +67,11 @@ static void gate(const json &measured, const json &limits) {
               std::string("low ") + key + " " + measured.dump());
 }
 
-static json accelerate(const std::string &name, bool calibrate) {
-    auto device = discrete_vulkan();
+static json accelerate(const std::string &name, bool calibrate,
+                       const std::string &backend = "Vulkan",
+                       const std::string &limits_path = "fixtures/m4.json") {
+    auto device = discrete_accelerator(backend);
+    const char gpu = backend == "CUDA" ? 'g' : 'v';
     size_t available, total;
     ggml_backend_dev_memory(device, &available, &total);
     auto spec = read("fixtures/m1.json").at("cases").at(name);
@@ -85,10 +88,11 @@ static json accelerate(const std::string &name, bool calibrate) {
     } else
         cuts = spec.at("cuts").get<std::set<int>>();
     auto steps = reference(path, gold, cuts);
-    json report = {{"case", name}, {"total", total}, {"available", available}};
+    json report = {
+        {"case", name}, {"accelerator", backend}, {"total", total}, {"available", available}};
     json limits;
     if (!calibrate)
-        limits = read("fixtures/m4.json").at(name);
+        limits = read(limits_path.c_str()).at(name);
     std::vector<Step> vk;
     {
         Trace trace;
@@ -114,18 +118,19 @@ static json accelerate(const std::string &name, bool calibrate) {
         return report;
     report["rejected"] = 0;
     for (int cut : cuts) {
-        for (std::string order : {"vv", "cv", "vc"}) {
+        for (std::string order :
+             {std::string(2, gpu), std::string("c") + gpu, std::string(1, gpu) + "c"}) {
             Stage left(path, {0, cut}, 1024 * MiB, nullptr, llama_init_from_model,
-                       order[0] == 'v' ? device : nullptr);
+                       order[0] == gpu ? device : nullptr);
             Stage right(path, {cut, blocks}, 1024 * MiB, nullptr, llama_init_from_model,
-                        order[1] == 'v' ? device : nullptr);
+                        order[1] == gpu ? device : nullptr);
             Variation delta;
             double same_hidden = 0, same_logits = 0;
             for (const auto &step : steps) {
                 auto values = left.forward(step.input);
                 delta.hidden(step.boundary.at(cut), values);
                 auto scores = right.forward({}, values);
-                if (order == "vv") {
+                if (order == std::string(2, gpu)) {
                     auto &ref = vk.at(delta.calls);
                     same_hidden = std::max(same_hidden, max_error(ref.boundary.at(cut), values));
                     same_logits = std::max(same_logits, max_error(ref.logits, scores));
@@ -133,11 +138,11 @@ static json accelerate(const std::string &name, bool calibrate) {
                 delta.observe(step, scores);
             }
             auto result = delta.report();
-            if (order == "vv") {
+            if (order == std::string(2, gpu)) {
                 result["same_hidden"] = same_hidden;
                 result["same_logits"] = same_logits;
                 check(same_hidden <= 1e-5 && same_logits <= 1e-5,
-                      "Vulkan split drift: " + result.dump());
+                      "accelerator split drift: " + result.dump());
             }
             try {
                 gate(result, limits);

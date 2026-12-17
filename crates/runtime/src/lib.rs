@@ -82,6 +82,7 @@ pub enum Model {
 pub enum Device {
     Cpu,
     Vulkan,
+    Cuda,
 }
 impl Session {
     #[cfg(feature = "fault-tests")]
@@ -98,6 +99,7 @@ impl Session {
         let dir = match device {
             Device::Cpu => native(),
             Device::Vulkan => PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/m4"),
+            Device::Cuda => PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/m4-cuda"),
         };
         let cmd = Command::new(dir.join(format!("concord-worker{}", std::env::consts::EXE_SUFFIX)));
         let mut session = Self::start(Backend::Worker(process::Process::start(cmd)?))?;
@@ -200,7 +202,7 @@ impl Session {
         }
         let valid = match op {
             1 => aux == CAP as u64,
-            2 | 3 | 12 => aux > 0 && aux <= 1 << 30,
+            2 | 3 | 12 | 13 => aux > 0 && aux <= 1 << 30,
             4 | 10 => aux == 0 && t == 1 && (1..=2048).contains(&r) && c == 1 && n == 4 * r,
             11 => aux <= 1 && t == 3 && r == 1 && c == n && n <= 512,
             5 => {
@@ -216,7 +218,7 @@ impl Session {
             9 => aux == 0 && f[5..9] == sent[5..9],
             _ => false,
         };
-        if !valid || (matches!(op,1..=3|6..=8|12) && [t, r, c, n] != [0; 4]) {
+        if !valid || (matches!(op,1..=3|6..=8|12|13) && [t, r, c, n] != [0; 4]) {
             return Err(bad("reply dimensions"));
         }
         let mut data = vec![0; n as usize];
@@ -246,6 +248,7 @@ impl Session {
         let op = match self.device {
             Device::Cpu => 3,
             Device::Vulkan => 12,
+            Device::Cuda => 13,
         };
         let bytes = self.command(op, [0; 3], &[], [first, end, model as u64])?.0;
         self.span = Some((first, end));

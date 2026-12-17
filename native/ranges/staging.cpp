@@ -33,10 +33,12 @@ static json measure(ggml_backend_dev_t dev, int rows) {
     }
     return timings;
 }
-int main() {
+int main(int argc, char **argv) {
     try {
         llama_backend_init();
-        auto device = discrete_vulkan();
+        check(argc == 1 || (argc == 2 && std::string(argv[1]) == "cuda"),
+              "usage: concord-staging [cuda]");
+        auto device = argc == 2 ? discrete_accelerator("CUDA") : discrete_vulkan();
         json out;
         for (int n : {1, 39, 512})
             out[std::to_string(n)] = measure(device, n);

@@ -1,0 +1,26 @@
+[
+  {
+    "arguments": [
+      "calibrate",
+      "ocean",
+      "CUDA"
+    ],
+    "rejected": true
+  },
+  {
+    "arguments": [
+      "calibrate",
+      "ocean",
+      "Other"
+    ],
+    "rejected": true
+  },
+  {
+    "arguments": [
+      "accelerate",
+      "ocean",
+      "CUDA"
+    ],
+    "rejected": true
+  }
+]

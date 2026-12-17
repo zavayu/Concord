@@ -61,7 +61,7 @@ target_compile_definitions(concord-fault-worker PRIVATE CONCORD_FAULTS)
 target_link_libraries(concord-fault-worker PRIVATE concord_bridge)
 add_custom_target(concord-m2 DEPENDS concord-worker concord-fault-worker)
 
-if(GGML_VULKAN)
+if(GGML_VULKAN OR GGML_CUDA)
     add_executable(concord-staging staging.cpp)
     target_compile_features(concord-staging PRIVATE cxx_std_17)
     target_include_directories(concord-staging SYSTEM PRIVATE

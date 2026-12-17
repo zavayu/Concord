@@ -20,7 +20,8 @@ enum Op : uint64_t {
     Transfer,
     Chat,
     Piece,
-    LoadVulkan
+    LoadVulkan,
+    LoadCuda
 };
 #ifdef _WIN32
 #ifdef CONCORD_EXPORT

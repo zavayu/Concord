@@ -11,23 +11,28 @@ using Floats = std::vector<float>;
 using Tokens = std::vector<llama_token>;
 using Rows = std::map<int, Floats>;
 
-inline ggml_backend_dev_t discrete_vulkan() {
-    check(!std::getenv("GGML_VK_ALLOW_SYSMEM_FALLBACK") &&
-              !std::getenv("GGML_VK_PREFER_HOST_MEMORY"),
+inline ggml_backend_dev_t discrete_accelerator(const std::string &backend) {
+    check(backend == "Vulkan" || backend == "CUDA", "unsupported accelerator backend");
+    check(backend != "Vulkan" || (!std::getenv("GGML_VK_ALLOW_SYSMEM_FALLBACK") &&
+                                  !std::getenv("GGML_VK_PREFER_HOST_MEMORY")),
           "host memory override forbidden for forced Vulkan");
+    check(backend != "CUDA" || !std::getenv("GGML_CUDA_ENABLE_UNIFIED_MEMORY"),
+          "unified memory forbidden for forced CUDA");
     ggml_backend_dev_t selected = nullptr;
     for (size_t i = 0; i < ggml_backend_dev_count(); ++i) {
         auto dev = ggml_backend_dev_get(i);
         auto reg = ggml_backend_dev_backend_reg(dev);
-        if (std::strcmp(ggml_backend_reg_name(reg), "Vulkan") ||
+        if (backend != ggml_backend_reg_name(reg) ||
             ggml_backend_dev_type(dev) != GGML_BACKEND_DEVICE_TYPE_GPU)
             continue;
-        check(!selected, "ambiguous discrete Vulkan devices");
+        check(!selected, "ambiguous discrete " + backend + " devices");
         selected = dev;
     }
-    check(selected, "no discrete Vulkan device");
+    check(selected, "no discrete " + backend + " device");
     return selected;
 }
+
+inline ggml_backend_dev_t discrete_vulkan() { return discrete_accelerator("Vulkan"); }
 
 inline ggml_backend_buffer_type_t storage(const ggml_tensor *t) {
     while (t->view_src)
@@ -241,7 +246,7 @@ class Stage {
               "forward pass failed");
         if (devices[0]) {
             check(!observer->failed && !observer->operations.empty(),
-                  "missing Vulkan operation audit");
+                  "missing accelerator operation audit");
             check(observer->misplaced.empty(), "unexpected fallback: " + observer->misplaced);
             telemetry["operations"] = observer->operations;
         }

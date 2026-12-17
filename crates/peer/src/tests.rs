@@ -1,6 +1,34 @@
 use super::*;
 
 #[test]
+fn explicit_private_routes_and_pins() -> Result<()> {
+    for address in [
+        "0.0.0.0:0",
+        "8.8.8.8:1234",
+        "[::]:0",
+        "[2001:4860:4860::8888]:53",
+    ] {
+        assert!(Peer::bind_on(Pool::Cpu, vec![], false, address.parse()?).is_err());
+    }
+    let a = Peer::start(vec![], false)?;
+    let b = Peer::bind_on(Pool::Cuda, vec![], false, "127.0.0.1:0".parse()?)?;
+    let (_, certificate) = b.contact().export();
+    for address in ["192.168.1.2:1234", "100.64.1.2:1234", "[fd00::2]:1234"] {
+        let contact = Contact::import((address.parse()?, certificate.clone()))?;
+        assert!(a.enroll(contact.clone(), a.id()).is_err());
+        a.enroll(contact, b.id())?;
+    }
+    for address in ["8.8.8.8:1234", "192.168.1.2:0", "100.128.1.2:1234"] {
+        assert!(Contact::import((address.parse()?, certificate.clone())).is_err());
+    }
+    pair(&a, &b)?;
+    a.profile(b.id())?;
+    b.revoke(a.id());
+    assert!(a.profile(b.id()).is_err());
+    Ok(())
+}
+
+#[test]
 fn reject_failed_device_plans_before_loading() -> Result<()> {
     let (a, b) = peers()?;
     let mut left = a.span(0, 12);

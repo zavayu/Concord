@@ -1,4 +1,4 @@
-//! Explicit, ephemeral loopback peers for the M3 acceptance harness.
+//! Explicit, ephemeral trusted peers for the M3 and M4 acceptance harnesses.
 use concord_runtime::{Model, Output, Session, WIDTH};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -26,6 +26,7 @@ pub enum Pool {
     #[default]
     Cpu,
     Vulkan,
+    Cuda,
 }
 impl Pool {
     fn cpu(&self) -> bool {
@@ -35,6 +36,8 @@ impl Pool {
 fn abi(spans: &[Span]) -> &'static str {
     if spans.iter().all(|s| s.pool.cpu()) {
         ABI
+    } else if spans.iter().any(|s| s.pool == Pool::Cuda) {
+        "qwen2-b13382-chat-v1-cuda-vk-cpu-f32le-896-2048-512-greedy"
     } else {
         "qwen2-b13382-chat-v1-vk-cpu-f32le-896-2048-512-greedy"
     }
@@ -101,6 +104,7 @@ impl Artifact {
         let mut worker = Session::worker_for(match pool {
             Pool::Cpu => Device::Cpu,
             Pool::Vulkan => Device::Vulkan,
+            Pool::Cuda => Device::Cuda,
         })?;
         worker.timeout = WAIT;
         let bytes = worker.load(self.model(), begin.into(), end.into())?;
@@ -214,14 +218,24 @@ pub struct Contact {
     cert: rustls::pki_types::CertificateDer<'static>,
     addr: SocketAddr,
 }
+fn private_endpoint(addr: SocketAddr) -> bool {
+    match addr.ip() {
+        std::net::IpAddr::V4(ip) => {
+            ip.is_loopback()
+                || ip.is_private()
+                || (ip.octets()[0] == 100 && (64..=127).contains(&ip.octets()[1]))
+        }
+        std::net::IpAddr::V6(ip) => ip.is_loopback() || ip.is_unique_local(),
+    }
+}
 impl Contact {
-    /// Public certificate and loopback endpoint only. Enrollment is a separate action.
+    /// Public certificate and private endpoint only. Enrollment is a separate action.
     pub fn export(&self) -> (SocketAddr, Vec<u8>) {
         (self.addr, self.cert.to_vec())
     }
     pub fn import((addr, der): (SocketAddr, Vec<u8>)) -> Result<Self> {
         ensure(
-            addr.ip().is_loopback() && addr.port() != 0 && (1..=8192).contains(&der.len()),
+            private_endpoint(addr) && addr.port() != 0 && (1..=8192).contains(&der.len()),
             "invalid contact",
         )?;
         Ok(Self {
@@ -284,7 +298,20 @@ impl Peer {
         Self::start_on(Pool::Cpu, models, shared)
     }
     pub fn start_on(pool: Pool, models: Vec<Artifact>, shared: bool) -> Result<Self> {
-        let listener = TcpListener::bind(("127.0.0.1", 0))?;
+        Self::bind_on(pool, models, shared, "127.0.0.1:0".parse()?)
+    }
+    /// Bind only an explicitly selected private interface. No discovery or firewall changes.
+    pub fn bind_on(
+        pool: Pool,
+        models: Vec<Artifact>,
+        shared: bool,
+        addr: SocketAddr,
+    ) -> Result<Self> {
+        ensure(
+            private_endpoint(addr),
+            "explicit private bind address required",
+        )?;
+        let listener = TcpListener::bind(addr)?;
         let addr = listener.local_addr()?;
         let tls = tls::Identity::new()?;
         let id = hash(&tls.cert);
@@ -342,7 +369,7 @@ impl Peer {
     }
     pub fn enroll(&self, peer: Contact, confirmed: &str) -> Result<()> {
         ensure(
-            peer.addr.ip().is_loopback() && peer.fingerprint() == confirmed,
+            private_endpoint(peer.addr) && peer.fingerprint() == confirmed,
             "fingerprint mismatch",
         )?;
         self.node

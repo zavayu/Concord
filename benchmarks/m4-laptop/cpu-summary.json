@@ -1,0 +1,46 @@
+{
+  "ocean": {
+    "comparisons": 23,
+    "max_abs_boundary": 0.0,
+    "max_abs_logit": 0.0,
+    "min_top5_overlap": 1.0,
+    "max_abs_log_perplexity_delta": 0.0,
+    "max_heldout_abs_log_perplexity_delta": 0.0
+  },
+  "shared": {
+    "comparisons": 23,
+    "max_abs_boundary": 0.0,
+    "max_abs_logit": 0.0,
+    "min_top5_overlap": 1.0,
+    "max_abs_log_perplexity_delta": 0.0,
+    "max_heldout_abs_log_perplexity_delta": 0.0
+  },
+  "long": {
+    "comparisons": 1,
+    "max_abs_boundary": 0.0,
+    "max_abs_logit": 0.0,
+    "min_top5_overlap": 1.0,
+    "max_abs_log_perplexity_delta": 0.0,
+    "max_heldout_abs_log_perplexity_delta": 0.0
+  },
+  "three_stage": {
+    "heldout_tokens": 20,
+    "max_abs_logit": 0.0,
+    "oracle_ppl": 76.24197726920163,
+    "three_stage_ppl": 76.24197726920163
+  },
+  "resident_probes": {
+    "qwen": {
+      "full": 589127680,
+      "0-12": 307920896,
+      "12-24": 355147776,
+      "1-23": 326909952
+    },
+    "tied": {
+      "full": 495476736,
+      "0-12": 359129088,
+      "12-24": 355569664,
+      "1-23": 326868992
+    }
+  }
+}
