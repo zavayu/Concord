@@ -143,6 +143,14 @@ fn native_equivalence() {
         assert_eq!(ids, b.tokenize("The ocean is").unwrap());
         assert_eq!(a.tokens(&ids).unwrap(), b.tokens(&ids).unwrap());
         assert_eq!(a.tokens(&[12]).unwrap(), b.tokens(&[12]).unwrap());
+        for s in [&mut a, &mut b] {
+            s.unload().unwrap();
+            s.load(model, 12, 24).unwrap();
+        }
+        let input = vec![0.125; WIDTH * 3];
+        let token = a.rows(&input).unwrap();
+        assert!(matches!(token, Output::Token(_)));
+        assert_eq!(token, b.rows(&input).unwrap());
         a.shutdown().unwrap();
         b.shutdown().unwrap();
     }

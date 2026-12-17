@@ -74,9 +74,12 @@ impl Mapping {
 impl Drop for Mapping {
     fn drop(&mut self) {
         unsafe {
-            UnmapViewOfFile(MEMORY_MAPPED_VIEW_ADDRESS {
+            let released = UnmapViewOfFile(MEMORY_MAPPED_VIEW_ADDRESS {
                 Value: self.ptr.cast(),
             });
+            if cfg!(test) {
+                assert_ne!(released, 0);
+            }
         }
     }
 }

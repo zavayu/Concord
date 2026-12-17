@@ -58,7 +58,10 @@ impl Mapping {
 impl Drop for Mapping {
     fn drop(&mut self) {
         unsafe {
-            libc::munmap(self.ptr.cast(), CAP);
+            let result = libc::munmap(self.ptr.cast(), CAP);
+            if cfg!(test) {
+                assert_eq!(result, 0);
+            }
         }
     }
 }

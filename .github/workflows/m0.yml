@@ -1,4 +1,4 @@
-name: Native CPU reference and ranges
+name: Native CPU reference, ranges and workers
 on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
@@ -19,8 +19,8 @@ jobs:
       - run: rustup toolchain install 1.98.1 --profile minimal --component rustfmt,clippy
       - run: cargo fetch --locked
       - run: cargo fmt --all -- --check
-      - run: cargo clippy --locked --all-targets -- -D warnings
-      - run: cargo test --locked
+      - run: cargo clippy --workspace --locked --all-targets -- -D warnings
+      - run: cargo test --workspace --locked
       - name: Format and compile on Linux
         if: runner.os == 'Linux'
         run: |
@@ -30,7 +30,7 @@ jobs:
           cmake -S native -B target/native -DCMAKE_BUILD_TYPE=Release
           cmake --build target/native --target concord-reference --parallel 3
           cmake -S native/ranges -B target/m1 -DCMAKE_BUILD_TYPE=Release
-          cmake --build target/m1 --target concord-ranges --parallel 3
+          cmake --build target/m1 --target concord-ranges concord-m2 --parallel 3
       - name: Compile on Windows
         if: runner.os == 'Windows'
         shell: cmd
@@ -39,9 +39,11 @@ jobs:
           cmake -S native -B target/native -G Ninja -DCMAKE_BUILD_TYPE=Release || exit /b 1
           cmake --build target/native --target concord-reference --parallel 3 || exit /b 1
           cmake -S native/ranges -B target/m1 -G Ninja -DCMAKE_BUILD_TYPE=Release || exit /b 1
-          cmake --build target/m1 --target concord-ranges --parallel 3
+          cmake --build target/m1 --target concord-ranges concord-m2 --parallel 3
       - run: cargo run --locked --release -- fetch
       - run: cargo test --locked --test invalid -- --ignored
       - run: cargo run --locked --release -- check
       - run: cargo run --locked --release -- replay
       - run: cargo test --locked --test ranges -- --ignored --test-threads=1
+      - run: cargo test --release --locked -p concord-runtime --lib -- --ignored --test-threads=1
+      - run: cargo run --release --locked -p concord-runtime

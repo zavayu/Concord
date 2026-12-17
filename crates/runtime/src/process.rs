@@ -111,5 +111,8 @@ impl Process {
 impl Drop for Process {
     fn drop(&mut self) {
         let _ = self.finish(false);
+        if cfg!(test) {
+            assert!(self.reaped && self.reader.is_none());
+        }
     }
 }
