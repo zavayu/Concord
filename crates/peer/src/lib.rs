@@ -28,6 +28,7 @@ pub use qualification::{Case, Qualification};
 mod discovery;
 pub use discovery::{Candidate, Discovery};
 mod executor;
+mod host;
 mod tls;
 mod wire;
 use concord_runtime::Device;
@@ -321,6 +322,7 @@ pub struct Peer {
     node: Arc<Node>,
     addr: SocketAddr,
     listener: Option<thread::JoinHandle<()>>,
+    watchdog: Option<thread::JoinHandle<()>>,
 }
 impl Peer {
     pub fn start(models: Vec<Artifact>, shared: bool) -> Result<Self> {
@@ -388,6 +390,7 @@ impl Peer {
         let me = Self {
             node: node.clone(),
             addr,
+            watchdog: Some(admission::watchdog(node.clone())),
             listener: Some(thread::spawn(move || {
                 let mut tasks: Vec<thread::JoinHandle<()>> = Vec::new();
                 for socket in listener.incoming().flatten() {
@@ -459,6 +462,10 @@ impl Peer {
 impl Drop for Peer {
     fn drop(&mut self) {
         self.node.stop.store(true, Ordering::Release);
+        if let Some(w) = self.watchdog.take() {
+            w.thread().unpark();
+            let _ = w.join();
+        }
         let _ = TcpStream::connect(self.addr);
         if let Some(t) = self.listener.take() {
             let _ = t.join();

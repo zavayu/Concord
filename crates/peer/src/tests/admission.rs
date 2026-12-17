@@ -73,8 +73,8 @@ fn renewal_identity_expiry_and_restart() -> Result<()> {
     assert!(b.node.renew(a.id(), &plan.binding(), g + 1).is_err());
     b.node.expire_for_test();
     assert!(b.node.renew(a.id(), &plan.binding(), g).is_err());
-    drop(ctl);
     idle(&b);
+    assert!(ctl.recv().is_err());
     let replacement = Peer::start(vec![Artifact::Qwen], true)?;
     pair(&a, &replacement)?;
     assert!(hold(&a, &replacement, &plan).is_err());

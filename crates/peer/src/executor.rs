@@ -118,6 +118,7 @@ impl Node {
             ensure(plan.request > *seq, "replayed request")?;
             *seq = plan.request;
         }
+        guard.attach(ctl.interrupt.take());
         ctl.send(Msg::Held(guard.generation()))?;
         let Msg::Commit(generation) = ctl.recv()? else {
             return Err("commit required".into());

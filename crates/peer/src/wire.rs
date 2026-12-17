@@ -79,6 +79,7 @@ pub struct Pipe {
     sent: u64,
     received: u64,
     pub headers: usize,
+    pub interrupt: Option<Arc<AtomicBool>>,
 }
 impl Pipe {
     pub fn new(peer: String, io: Box<dyn tls::Duplex>) -> Self {
@@ -89,6 +90,7 @@ impl Pipe {
             sent: 0,
             received: 0,
             headers: 0,
+            interrupt: None,
         }
     }
     pub fn send(&mut self, msg: Msg) -> Result<()> {

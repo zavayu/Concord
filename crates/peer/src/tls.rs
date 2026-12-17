@@ -70,7 +70,12 @@ impl Node {
                 .ok_or("client certificate")?,
         );
         self.contact(&from)?;
-        Ok(Pipe::new(from, Box::new(StreamOwned::new(tls, sock))))
+        let interrupt = Arc::new(AtomicBool::new(false));
+        sock.set_read_timeout(Some(Duration::from_millis(200)))?;
+        let sock = Interruptible(sock, interrupt.clone());
+        let mut pipe = Pipe::new(from, Box::new(StreamOwned::new(tls, sock)));
+        pipe.interrupt = Some(interrupt);
+        Ok(pipe)
     }
 }
 
@@ -79,4 +84,36 @@ impl Node {
 #[allow(deprecated)]
 fn provider() -> Arc<rustls::crypto::CryptoProvider> {
     Arc::new(rustls::crypto::ring::default_provider())
+}
+
+// A second socket handle cannot reliably wake a pending Windows recv. Poll
+// below TLS so partial frames stay intact and the normal idle timeout remains.
+struct Interruptible(TcpStream, Arc<AtomicBool>);
+impl Read for Interruptible {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        use std::io::ErrorKind;
+        let deadline = Instant::now() + WAIT;
+        loop {
+            if self.1.load(Ordering::Acquire) {
+                return Err(ErrorKind::ConnectionAborted.into());
+            }
+            match self.0.read(buf) {
+                Err(e)
+                    if matches!(e.kind(), ErrorKind::TimedOut | ErrorKind::WouldBlock)
+                        && Instant::now() < deadline =>
+                {
+                    continue;
+                }
+                result => return result,
+            }
+        }
+    }
+}
+impl Write for Interruptible {
+    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+        self.0.write(b)
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.0.flush()
+    }
 }

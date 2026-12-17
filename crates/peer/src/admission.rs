@@ -104,6 +104,9 @@ pub(super) struct Lease {
     expires: Instant,
     demand: Demand,
     local: bool,
+    interrupt: Option<Arc<AtomicBool>>,
+    participants: Vec<String>,
+    artifact: Artifact,
 }
 #[derive(Debug, Clone, Copy)]
 pub struct PoolStatus {
@@ -146,7 +149,7 @@ impl Peer {
 }
 impl Node {
     pub(super) fn admit(&self, caller: &str, demand: Demand) -> Result<()> {
-        let limits = *self.limits.lock().unwrap();
+        let limits = self.effective_limits();
         ensure(
             caller == self.id || !limits.battery || limits.share_on_battery,
             "sharing paused on battery",
@@ -170,6 +173,14 @@ impl Node {
             expires: Instant::now() + HOLD,
             demand,
             local,
+            interrupt: None,
+            participants: plan
+                .stages
+                .iter()
+                .map(|s| s.peer.clone())
+                .filter(|id| self.contact(id).is_ok())
+                .collect(),
+            artifact: plan.artifact,
         });
         Ok(guard)
     }
@@ -192,6 +203,9 @@ impl Node {
     }
 }
 impl Guard<'_> {
+    pub(super) fn attach(&self, socket: Option<Arc<AtomicBool>>) {
+        self.0.lease.lock().unwrap().as_mut().unwrap().interrupt = socket;
+    }
     pub(super) fn generation(&self) -> u64 {
         self.0.lease.lock().unwrap().as_ref().unwrap().generation
     }
@@ -271,4 +285,31 @@ impl Node {
     pub(super) fn expire_for_test(&self) {
         self.lease.lock().unwrap().as_mut().unwrap().expires = Instant::now();
     }
+}
+
+// Signal the reader to stop at the next bounded poll. The execution guard keeps the
+// pool unavailable until pending links and the owned worker have been dropped.
+pub(super) fn watchdog(node: Arc<Node>) -> thread::JoinHandle<()> {
+    thread::spawn(move || {
+        loop {
+            thread::park_timeout(Duration::from_millis(100));
+            let stopping = node.stop.load(Ordering::Acquire);
+            if let Some(l) = node.lease.lock().unwrap().as_mut()
+                && !l.local
+                && (stopping
+                    || Instant::now() >= l.expires
+                    || node.contact(&l.caller).is_err()
+                    || !node.permits(l.artifact, &l.caller)
+                    || l.participants.iter().any(|id| node.contact(id).is_err()))
+            {
+                l.expires = Instant::now();
+                if let Some(s) = l.interrupt.take() {
+                    s.store(true, Ordering::Release);
+                }
+            }
+            if stopping {
+                break;
+            }
+        }
+    })
 }
