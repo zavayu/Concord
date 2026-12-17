@@ -1,0 +1,80 @@
+[
+  {
+    "allocations": [
+      12092702720,
+      335544320,
+      249589792
+    ],
+    "boundary": 178.22265625,
+    "budget": 13765705728,
+    "cut": 40,
+    "estimate": 12965117952,
+    "head": 8490852352,
+    "positions": 39,
+    "prefill_passed": false,
+    "relative": 0.11614133240053727,
+    "worst_row": 1
+  },
+  {
+    "allocations": [
+      12404887552,
+      343932928,
+      249589792
+    ],
+    "boundary": 178.3125,
+    "budget": 13765705728,
+    "cut": 41,
+    "estimate": 13285691392,
+    "head": 8170278912,
+    "positions": 39,
+    "prefill_passed": false,
+    "relative": 0.10990314212608511,
+    "worst_row": 1
+  },
+  {
+    "allocations": [
+      12679225344,
+      352321536,
+      249589792
+    ],
+    "boundary": 178.244140625,
+    "budget": 13765705728,
+    "cut": 42,
+    "estimate": 13568417792,
+    "head": 7887552512,
+    "positions": 39,
+    "prefill_passed": false,
+    "relative": 0.11734568933546356,
+    "worst_row": 1
+  },
+  {
+    "allocations": [
+      12953563136,
+      360710144,
+      249589792
+    ],
+    "boundary": 178.29296875,
+    "budget": 13857980416,
+    "cut": 43,
+    "estimate": 13851144192,
+    "head": 7604826112,
+    "positions": 39,
+    "prefill_passed": false,
+    "relative": 0.12105334087885802,
+    "worst_row": 1
+  },
+  {
+    "budget": 13857980416,
+    "cut": 44,
+    "estimate": 14171717632,
+    "head": 7284252672,
+    "skipped": true
+  },
+  {
+    "budget": 13857980416,
+    "cut": 45,
+    "estimate": 14454444032,
+    "head": 7001526272,
+    "skipped": true
+  }
+]

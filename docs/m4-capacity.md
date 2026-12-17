@@ -18,7 +18,26 @@ The [CUDA to Vulkan trial](../benchmarks/m4-capacity/cuda-vulkan-22-rejected.jso
 
 The other five checks passed. A matching top token does not bound the rest of the distribution. The reference runs its first 27 blocks on CPU, while this placement runs the first 22 on CUDA. The measurements alone cannot isolate a particular kernel or position.
 
-## CPU-assisted physical follow-up
+## Reverse-order screening
+
+The [Vulkan prefix measurements](../benchmarks/m4-capacity/vulkan-prefix.json) rule out cuts 40–43 for this trajectory before the CUDA stage. The maximum absolute error was 178.22–178.32 at prompt row 1 (zero-based) and relative error was 0.110–0.121. Both exceeded their respective limits. The error was present on the desktop before any network transfer. Cuts 44 and 45 exceeded the available test budget and remain unmeasured. These local tests cannot qualify a two-machine route.
+
+Use `cargo run --release --locked -p concord-peer --example capacity -- vulkan-prefix 13128` with the verified model and pinned reference. The argument is an explicit MiB budget. Recheck free VRAM first. The second run used `vulkan-prefix 13216 43` to start at cut 43 when additional VRAM was available. This diagnostic compares only the 39 prefill rows. It never grants permission to generate.
+
+## CPU-assisted physical results
+
+The [physical capture](../benchmarks/m4-capacity/hybrid-physical.jsonl) shows exact agreement at both boundaries and in the full logits with the laptop CPU running blocks 24–26. All 32 output IDs matched. After reset, first token took 9.507 s and generation took 25.947 s total. Warm decode was 1.89 tokens/s against the desktop control’s 1.96. These are single samples. The desktop measured 3.468 ms median ping and 17.904 ms for a 64 KiB upload with acknowledgement.
+
+| Laptop middle span | Absolute boundary error | Relative error | Greedy differences | Trajectory loss delta | Result |
+|---|---:|---:|---:|---:|---|
+| CPU 24–26 | 0 | 0 | 0 | 0 | Passed |
+| CUDA 19–26 | 0.9375 | 0.01948 | 1 | 0.000456 | Rejected |
+| CUDA 22–26 | 0.4121 | 0.01593 | 0 | 0.003961 | Rejected |
+| CUDA 24–26 | 0.3470 | 0.01313 | 1 | 0.001772 | Rejected |
+
+The desktop CPU output matched the reference at every first cut. Each CUDA span passed both boundary checks and all projection checks except the trajectory loss ceiling of 0.00018. Shortening the CUDA range decreased boundary error without consistently improving trajectory loss. Keep these placements excluded. This is physical 32B decoding with both CPUs and one GPU. It leaves two-GPU qualification and the aggregate-memory requirement open.
+
+## CPU-assisted reproduction
 
 Use the existing model. Update both checkouts to the same test branch tip. On the desktop run `powershell -NoProfile -File scripts/physical.ps1 -Role desktop -Hybrid`. On the laptop run `powershell -NoProfile -File scripts/physical.ps1 -Hybrid`. Confirm the new pairing code once. This mode uses a distinct handshake and refuses a peer running the two-stage helper.
 

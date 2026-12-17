@@ -39,6 +39,9 @@ def audit(row, expected_cut):
     print("rejected by " + ", ".join(failed) if failed else "accepted")
     if not failed:
         g = r["generation"]
+        if r.get("middle") == "Cpu":
+            check(g["ids"] == read(FIXTURES / "m4-capacity-reference.json")["targets"], "control IDs")
+            check(m["boundary"] == m["logit"] == r["prefix_metrics"]["boundary"] == 0, "CPU control parity")
         if expected_cut == 27 and "first" not in r:
             gold = read(FIXTURES / "m4-capacity-reference.json")
             check(g["ids"] == gold["targets"] == row["prefix"]["generation"]["ids"], "tokens")
@@ -71,6 +74,29 @@ def hybrid(path, weights, local=False):
     check(len(trials) == len(order), "incomplete sweep")
 
 
+def screen(weights):
+    rows = read(HERE / "vulkan-prefix.json")
+    limits = read(FIXTURES / "m4-capacity-gates.json")["limits"]
+    check([r["cut"] for r in rows] == list(range(40, 46)), "prefix cuts")
+    for row in rows:
+        cut = row["cut"]
+        left, right = weights[:cut], weights[cut:]
+        a, b = [sum(v) + (512 + 8*len(v))*MIB for v in (left, right)]
+        check((row["estimate"], row["head"]) == (a, b), "prefix estimates")
+        skip = a > row["budget"] or b > 8192*MIB
+        check(row.get("skipped", False) is skip, "prefix admission")
+        if skip:
+            check("prefill_passed" not in row, "skipped with result")
+            continue
+        check(row["positions"] == 39 and 0 <= row["worst_row"] < 39, "prefill extent")
+        actual, kv, compute = row["allocations"]
+        check(sum(left) <= actual <= sum(left)+MIB and kv == cut*8*MIB and compute > 0
+              and actual+kv+compute <= row["budget"], "Vulkan allocation")
+        passed = all(row[k] <= limits[k] for k in ("boundary", "relative"))
+        check(row["prefill_passed"] is passed, "prefill gate")
+        print("Vulkan prefix", cut, "passed" if passed else "rejected")
+
+
 def main():
     x = read(HERE / "desktop-inspection.json")["inspection"]
     w = x["weights"]
@@ -80,11 +106,13 @@ def main():
         need = [sum(part) / MIB + len(part)*8 + 512 for part in (w[:cut], w[cut:])]
         check(need[0] <= a and need[1] <= b, "budget exceeded")
         print(f"cut {cut} estimates in MiB: {need[0]:.1f}, {need[1]:.1f}")
+    screen(w)
     audit(read(HERE / "auto-rejected.json"), 27)
     audit(read(HERE / "repack-rejected.json"), 27)
     audit(read(HERE / "desktop-control.json"), 27)
     audit(read(HERE / "cuda-vulkan-22-rejected.json"), 22)
     hybrid(HERE / "hybrid-loopback.jsonl", w, local=True)
+    hybrid(HERE / "hybrid-physical.jsonl", w)
     if len(sys.argv) == 2:
         if sys.argv[1].endswith(".jsonl"):
             return hybrid(Path(sys.argv[1]), w)
