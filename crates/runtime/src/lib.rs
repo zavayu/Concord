@@ -245,6 +245,7 @@ impl Session {
             3 | 12 | 13 => aux > 0 && aux <= self.budget,
             15 => aux == arg,
             16 => self.span.is_some() && [t, r, c, n, aux] == [4, 1, 3, 24, 0],
+            18 => [t, r, c, n, aux] == [4, 1, 2, 16, 0],
             17 => [t, r, c, n, aux] == [0; 5],
             4 | 10 => aux == 0 && t == 1 && (1..=2048).contains(&r) && c == 1 && n == 4 * r,
             11 => aux <= 1 && t == 3 && r == 1 && c == n && n <= 512,
@@ -300,6 +301,20 @@ impl Session {
         }
         self.command(17, [3, 1, name.len() as u64], name.as_bytes(), [0; 3])?;
         Ok(())
+    }
+    /// Free and installed bytes reported by the same backend that runs the worker.
+    pub fn device_memory(&mut self) -> io::Result<[u64; 2]> {
+        let kind = match self.device {
+            Device::Cpu => return Err(bad("CPU has no discrete memory")),
+            Device::Vulkan => 1,
+            Device::Cuda => 2,
+        };
+        let (_, data) = self.command(18, [0; 3], &[], [0, 0, kind])?;
+        let values: [u64; 2] = bytemuck::pod_read_unaligned(&data);
+        if values[1] == 0 || values[0] > values[1] {
+            return Err(bad("invalid backend memory observation"));
+        }
+        Ok(values)
     }
     pub fn inspect(&mut self, model: Model, first: u64, end: u64) -> io::Result<u64> {
         Ok(self.command(2, [0; 3], &[], [first, end, model as u64])?.0)

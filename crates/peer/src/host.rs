@@ -3,7 +3,7 @@
 use super::*;
 
 #[cfg(windows)]
-fn observe() -> (Option<Budget>, bool) {
+pub(super) fn observe() -> (Option<Budget>, bool) {
     use windows_sys::Win32::System::{Power::*, SystemInformation::*};
     let mut status = MEMORYSTATUSEX {
         dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
@@ -19,7 +19,7 @@ fn observe() -> (Option<Budget>, bool) {
     }
 }
 #[cfg(target_os = "linux")]
-fn observe() -> (Option<Budget>, bool) {
+pub(super) fn observe() -> (Option<Budget>, bool) {
     use std::fs;
     let ram = fs::read_to_string("/proc/meminfo").ok().and_then(|text| {
         let get = |key: &str| {
@@ -54,11 +54,31 @@ impl Peer {
 }
 impl Node {
     pub(super) fn effective_limits(&self) -> Limits {
-        let mut limits = *self.limits.lock().unwrap();
         let (ram, battery) = observe();
+        self.limits_for(ram, battery, self.gpu_memory())
+    }
+    pub(super) fn limits_for(
+        &self,
+        ram: Option<Budget>,
+        battery: bool,
+        gpu: Option<[u64; 2]>,
+    ) -> Limits {
+        let mut limits = *self.limits.lock().unwrap();
+        if let Some([free, total]) = gpu {
+            let auto = Budget::automatic(total, free, true);
+            limits.device.free = Some(limits.device.free.map_or(free, |v| v.min(free)));
+            limits.device.headroom = limits.device.headroom.max(auto.headroom);
+            limits.device.cap = limits.device.cap.min(auto.cap);
+        }
         if let Some(ram) = ram {
-            let automatic = ram.available(0, 0);
-            limits.host.cap = limits.host.cap.min(automatic);
+            limits.host.free = Some(
+                limits
+                    .host
+                    .free
+                    .map_or(ram.free.unwrap(), |v| v.min(ram.free.unwrap())),
+            );
+            limits.host.headroom = limits.host.headroom.max(ram.headroom);
+            limits.host.cap = limits.host.cap.min(ram.cap)
         }
         limits.battery |= battery;
         limits

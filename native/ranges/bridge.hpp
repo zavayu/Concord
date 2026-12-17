@@ -25,7 +25,8 @@ enum Op : uint64_t {
     Scores,
     Budget,
     Usage,
-    LocalArtifact
+    LocalArtifact,
+    DeviceMemory
 };
 #ifdef _WIN32
 #ifdef CONCORD_EXPORT

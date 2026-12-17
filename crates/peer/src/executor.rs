@@ -4,6 +4,13 @@ const PROBE: usize = 65536;
 impl Node {
     pub fn handle(&self, mut ctl: Pipe) -> Result<()> {
         let Msg::Hello { plan } = (match ctl.recv()? {
+            Msg::Resources => {
+                self.contact(&ctl.peer)?;
+                ensure(self.shared || ctl.peer == self.id, "sharing disabled")?;
+                let reading = self.resources();
+                self.contact(&ctl.peer)?;
+                return ctl.send(Msg::ResourceReport(reading));
+            }
             Msg::InventoryRequest { known } => {
                 let snapshot = self.inventory(&ctl.peer)?;
                 let changed = known.as_ref() != Some(&snapshot.revision);

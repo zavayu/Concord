@@ -12,6 +12,8 @@ pub struct Envelope {
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub enum Msg {
+    Resources,
+    ResourceReport(Resources),
     InventoryRequest {
         known: Option<String>,
     },

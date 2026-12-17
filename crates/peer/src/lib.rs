@@ -30,6 +30,8 @@ pub use discovery::{Candidate, Discovery};
 mod executor;
 mod host;
 mod state;
+mod telemetry;
+pub use telemetry::Resources;
 mod tls;
 mod wire;
 use concord_runtime::Device;
@@ -280,6 +282,7 @@ struct Node {
     rules: Mutex<Vec<(Artifact, Sharing)>>,
     catalog: Mutex<Option<registry::Catalog>>,
     scanning: Mutex<()>,
+    cpu_sample: Mutex<Option<(u64, u64)>>,
     limits: Mutex<Limits>,
     lease: Mutex<Option<admission::Lease>>,
     generation: AtomicU64,
@@ -399,6 +402,7 @@ impl Peer {
             rules: Mutex::new(startup.rules),
             catalog: Mutex::default(),
             scanning: Mutex::default(),
+            cpu_sample: Mutex::default(),
             limits: Mutex::default(),
             lease: Mutex::default(),
             generation: (base + 1).into(),

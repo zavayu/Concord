@@ -45,9 +45,19 @@ struct Session {
             f.op != Transfer && f.op != Scores && f.op != LocalArtifact)
             shape(0, 0, 0);
         if (f.op != Load && f.op != LoadVulkan && f.op != LoadCuda && f.op != Inspect &&
-            f.op != Budget)
+            f.op != Budget && f.op != DeviceMemory)
             check(!f.first && !f.end && !f.aux, "reserved");
         switch (f.op) {
+        case DeviceMemory: {
+            check(!f.first && !f.end && (f.aux == 1 || f.aux == 2), "device query");
+            auto device = discrete_accelerator(f.aux == 1 ? "Vulkan" : "CUDA");
+            size_t avail = 0, total = 0;
+            ggml_backend_dev_memory(device, &avail, &total);
+            uint64_t values[] = {avail, total};
+            output(4, 1, 2, values);
+            f.aux = 0;
+            break;
+        }
         case LocalArtifact:
             check(!stage && f.bytes && f.bytes <= 32768 && !std::memchr(data, 0, f.bytes),
                   "local artifact");
