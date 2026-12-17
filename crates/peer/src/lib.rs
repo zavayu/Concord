@@ -55,17 +55,53 @@ impl Artifact {
             .unwrap()
             .to_owned()
     }
-    fn check_file(self) -> Result<()> {
+    fn load(self, begin: u8, end: u8) -> Result<(Session, u64)> {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../models")
             .join(format!("{}.gguf", self.name()));
-        let mut fd = std::fs::File::open(path)?;
+        ensure(
+            std::fs::symlink_metadata(&path)?.is_file(),
+            "invalid fixture path",
+        )?;
+        let mut options = std::fs::OpenOptions::new();
+        options.read(true);
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            // The worker opens the same file for reading. Deny writes and deletion through load.
+            options.share_mode(1);
+        }
+        let mut fd = options.open(&path)?;
+        let before = fd.metadata()?;
         let mut h = Sha256::new();
         std::io::copy(&mut fd, &mut h)?;
         ensure(
             format!("{:x}", h.finalize()) == self.digest(),
             "local artifact changed",
-        )
+        )?;
+        let mut worker = Session::worker()?;
+        worker.timeout = WAIT;
+        let bytes = worker.load(self.model(), begin.into(), end.into())?;
+        let after = std::fs::symlink_metadata(path)?;
+        ensure(
+            after.is_file()
+                && before.len() == after.len()
+                && before.modified()? == after.modified()?,
+            "artifact changed during load",
+        )?;
+        #[cfg(target_os = "linux")]
+        {
+            use std::os::linux::fs::MetadataExt;
+            ensure(
+                before.st_dev() == after.st_dev()
+                    && before.st_ino() == after.st_ino()
+                    && before.st_ctime() == after.st_ctime()
+                    && before.st_ctime_nsec() == after.st_ctime_nsec(),
+                "replaced artifact",
+            )?;
+        }
+        drop(fd);
+        Ok((worker, bytes))
     }
 }
 #[derive(Clone, Serialize, Deserialize)]
@@ -133,6 +169,20 @@ pub struct Contact {
     addr: SocketAddr,
 }
 impl Contact {
+    /// Public certificate and loopback endpoint only. Enrollment is a separate action.
+    pub fn export(&self) -> (SocketAddr, Vec<u8>) {
+        (self.addr, self.cert.to_vec())
+    }
+    pub fn import((addr, der): (SocketAddr, Vec<u8>)) -> Result<Self> {
+        ensure(
+            addr.ip().is_loopback() && addr.port() != 0 && (1..=8192).contains(&der.len()),
+            "invalid contact",
+        )?;
+        Ok(Self {
+            addr,
+            cert: der.into(),
+        })
+    }
     pub fn fingerprint(&self) -> String {
         hash(&self.cert)
     }

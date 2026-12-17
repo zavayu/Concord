@@ -1,4 +1,4 @@
-name: Native CPU reference, ranges and workers
+name: CPU reference, workers and loopback peers
 on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
@@ -47,3 +47,6 @@ jobs:
       - run: cargo test --locked --test ranges -- --ignored --test-threads=1
       - run: cargo test --release --locked -p concord-runtime --lib -- --ignored --test-threads=1
       - run: cargo run --release --locked -p concord-runtime
+      - run: cargo test --release --locked -p concord-peer --lib -- --ignored --test-threads=1
+      - run: cargo run --release --locked -p concord-peer
+      - run: cargo run --release --locked -p concord-peer --example isolated

@@ -68,10 +68,7 @@ impl Node {
         ctl.send(Msg::Held)?;
         ensure(matches!(ctl.recv()?, Msg::Load), "expected load")?;
         authorized()?;
-        plan.artifact.check_file()?;
-        let mut worker = Session::worker()?;
-        worker.timeout = WAIT;
-        let bytes = worker.load(plan.artifact.model(), span.begin.into(), span.end.into())?;
+        let (mut worker, bytes) = plan.artifact.load(span.begin, span.end)?;
         let mut stats = Stats {
             begin: span.begin,
             end: span.end,
@@ -148,6 +145,7 @@ impl Node {
                 ensure(rows == 1 && decode < plan.limit, "decode limit")?;
                 worker.tokens(&[token.ok_or("missing decode token")?])?
             };
+            authorized()?;
             let result = match out {
                 Output::Rows(v) => {
                     output.as_mut().ok_or("missing next")?.put_rows(pos, &v)?;

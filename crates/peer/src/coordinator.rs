@@ -188,11 +188,10 @@ impl Peer {
             self.node.models.contains(&plan.artifact),
             "missing local model",
         )?;
-        plan.artifact.check_file()?;
-        let mut w = Session::worker()?;
+        let (mut w, bytes) = plan.artifact.load(0, 24)?;
         let mut stats = Stats {
             end: 24,
-            estimated_cpu: w.load(plan.artifact.model(), 0, 24)?,
+            estimated_cpu: bytes,
             ..Default::default()
         };
         let ids = w.chat(prompt)?;
