@@ -1,5 +1,6 @@
 .venv/
-/runtime/
+runtime/
+!/crates/runtime/
 *.gguf
 *.zip
 *.pdf

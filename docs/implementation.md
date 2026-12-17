@@ -1,6 +1,6 @@
 # Concord implementation plan
 
-Revision 0.3 · 2026-12-16 · M0 and M1 passed locally. M2–M7 remain open. The [IPC spike](../ipc-bench/README.md) is evidence for M2 only. The [archived Python results](retirement.md) are a historical comparison.
+Revision 0.4 · 2026-12-16 · M0 through M2 passed locally. M3–M7 remain open. The [IPC spike](../ipc-bench/README.md) is evidence for M2 only. The [archived Python results](retirement.md) are a historical comparison.
 
 Use [C1–C7](specification.md) as product requirements and [contracts](contracts.md) for behavior. Work in small, reviewable commits. For each milestone record revision, dependencies, commands, test results, raw local evidence location, sanitized summary, failures and unresolved platform gaps. Change a gate only through a documented decision. Dates depend on hardware access and upstream integration.
 
@@ -45,7 +45,7 @@ Create modules as needed. Avoid empty scaffolding. Commit Rust lockfiles, native
 
 ### M2 — Rust supervision and shared memory · C1, C6, C7
 
-Depends on M1. Keep the existing microbenchmark unchanged as a control.
+**Passed locally on Windows and Linux under WSL2.** See [M2 measurements and fault tests](m2.md). The existing microbenchmark remains unchanged as a control.
 
 - Build the persistent child lifecycle, private control framing, bounded slot ownership, sequence checks, cancellation and crash fencing on both OSes.
 - Run identical native layer calls directly through FFI and through the worker. Measure process startup separately. Include actual GPU staging when accelerators are available.
@@ -135,7 +135,7 @@ For each scenario compute placement regret as `(median_auto − best_matched_man
 
 ## 4. Immediate backlog and unresolved decisions
 
-1. Keep M0 and M1 as numerical controls. Reuse the same stage implementation for direct FFI and a supervised C++ child.
-2. Exercise shared-memory slot ownership, cancellation and crash recovery before measuring warm IPC overhead. Keep the original IPC spike as a control.
-3. Freeze wire version one only after the split path is measured. Physical dual-host capacity and accelerator measurements remain open.
+1. Build M3 authenticated loopback peers with explicit test credentials and versioned framing. Bind requests to agreed model digests.
+2. Connect supervised workers through bounded activation messages. Test both coordinator directions, downstream cancellation and a three-stage chain.
+3. Freeze peer wire version one only after the split path is measured. Physical dual-host capacity and accelerator measurements remain open.
 4. Resolve production pairing library, profile freshness, admission margins, model-family expansion and release license in small decision records with test evidence.
