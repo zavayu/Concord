@@ -148,6 +148,7 @@ impl Evidence {
         ensure(a.len() == 151936 && b.len() == a.len(), "vocabulary")?;
         let (one, two) = (top(a), top(b));
         for (&x, &y) in a.iter().zip(b) {
+            ensure(x.is_finite() && y.is_finite(), "nonfinite score")?;
             self.logit = self.logit.max((x as f64 - y as f64).abs());
         }
         let overlap = one.iter().filter(|i| two.contains(i)).count() as f64 / 5.;

@@ -65,6 +65,8 @@ Create modules as needed. Avoid empty scaffolding. Commit Rust lockfiles, native
 
 ### M4 — Heterogeneous acceleration and physical capacity · C1–C4
 
+Use the [two-machine test](m4-physical.md) to collect paired results from both coordinators. Loopback controls alone cannot close this milestone.
+
 **Desktop and laptop single-host checkpoints complete.** See the [desktop Vulkan results](m4.md) and [laptop CUDA, AC/battery results and handoff](m4-laptop.md). The laptop CPU controls, explicit CUDA placement, numerical sweeps, qualified workers and GPU loss/recovery passed. Physical Vulkan/CUDA numerical qualification and combined resident capacity remain open. Continue later simulation and policy work independently if physical access is unavailable.
 
 - Bring up CPU, Vulkan and CUDA individually. Verify all operators and actual placements. Report fallbacks and disallow unexpected CPU or disk spill in a forced test.

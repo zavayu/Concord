@@ -249,7 +249,7 @@ pub struct Contact {
     cert: rustls::pki_types::CertificateDer<'static>,
     addr: SocketAddr,
 }
-fn private_endpoint(addr: SocketAddr) -> bool {
+pub fn private_endpoint(addr: SocketAddr) -> bool {
     match addr.ip() {
         std::net::IpAddr::V4(ip) => {
             ip.is_loopback()
@@ -278,7 +278,16 @@ impl Contact {
         hash(&self.cert)
     }
 }
+/// One result per enrolled peer for the two-origin M4 benchmark.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct Trial {
+    pub cuts: [u8; 2],
+    pub outputs: [[u8; 32]; 2],
+    pub elapsed_us: [u64; 2],
+}
 struct Node {
+    trials: Mutex<HashMap<String, Trial>>,
     qualified: Mutex<HashSet<String>>,
     pool: Pool,
     tls: tls::Identity,
@@ -339,6 +348,16 @@ impl Peer {
         shared: bool,
         addr: SocketAddr,
     ) -> Result<Self> {
+        Self::bind_with_setup(pool, models, shared, addr, |_, _| Ok(()))
+    }
+    /// Allow a one-time public contact exchange before the TLS accept loop.
+    pub fn bind_with_setup(
+        pool: Pool,
+        models: Vec<Artifact>,
+        shared: bool,
+        addr: SocketAddr,
+        setup: impl FnOnce(&TcpListener, Contact) -> Result<()>,
+    ) -> Result<Self> {
         ensure(
             private_endpoint(addr),
             "explicit private bind address required",
@@ -347,7 +366,15 @@ impl Peer {
         let addr = listener.local_addr()?;
         let tls = tls::Identity::new()?;
         let id = hash(&tls.cert);
+        setup(
+            &listener,
+            Contact {
+                addr,
+                cert: tls.cert.clone(),
+            },
+        )?;
         let node = Arc::new(Node {
+            trials: Mutex::default(),
             qualified: Mutex::default(),
             pool,
             tls,
@@ -415,6 +442,15 @@ impl Peer {
     pub fn revoke(&self, id: &str) {
         self.node.book.lock().unwrap().remove(id);
         self.node.qualified.lock().unwrap().clear();
+        self.node.trials.lock().unwrap().remove(id);
+    }
+    pub fn send_trial(&self, id: &str, trial: Trial) -> Result<()> {
+        let mut p = self.node.dial(id)?;
+        p.send(Msg::Trial(trial))?;
+        p.expect_ok()
+    }
+    pub fn trial(&self, id: &str) -> Option<Trial> {
+        self.node.trials.lock().unwrap().get(id).cloned()
     }
     pub fn span(&self, begin: u8, end: u8) -> Span {
         Span {

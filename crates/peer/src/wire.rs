@@ -12,6 +12,7 @@ pub struct Envelope {
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub enum Msg {
+    Trial(Trial),
     Qualify(qualification::Check),
     Evidence(qualification::Evidence),
     Hello {

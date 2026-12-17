@@ -4,6 +4,19 @@ const PROBE: usize = 65536;
 impl Node {
     pub fn handle(&self, mut ctl: Pipe) -> Result<()> {
         let Msg::Hello { plan } = (match ctl.recv()? {
+            Msg::Trial(trial) => {
+                let book = self.book.lock().unwrap();
+                ensure(
+                    book.contains_key(&ctl.peer) && trial.cuts.iter().all(|&c| c < 24),
+                    "invalid trial",
+                )?;
+                let mut trials = self.trials.lock().unwrap();
+                ensure(!trials.contains_key(&ctl.peer), "duplicate trial")?;
+                trials.insert(ctl.peer.clone(), trial);
+                drop(trials);
+                drop(book);
+                return ctl.send(Msg::Ok);
+            }
             Msg::Qualify(test) => return self.run_check(ctl, test, false).map(|_| ()),
             Msg::Link => {
                 let mut lock = self.pending.lock().unwrap();
