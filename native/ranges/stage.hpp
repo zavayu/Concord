@@ -106,7 +106,7 @@ class Stage {
     void account() {
         size_t weights = 0, kv = 0, compute = 0;
         for (auto &[buft, m] : llama_get_memory_breakdown(ctx.get())) {
-            if (devices[0]) {
+            if (devices[0] && observer->required) {
                 telemetry["pools"][ggml_backend_buft_name(buft)] = {
                     {"weights", m.model}, {"kv", m.context}, {"compute", m.compute}};
                 check((!m.model && !m.context) || buft == observer->required,
@@ -130,7 +130,7 @@ class Stage {
     json telemetry;
     Stage(const std::string &path, Range span, size_t budget, Trace *trace = nullptr,
           decltype(&llama_init_from_model) allocate = llama_init_from_model,
-          ggml_backend_dev_t device = nullptr)
+          ggml_backend_dev_t device = nullptr, int reference_layers = 0)
         : r(span), cap(budget) {
         const auto expected = inspect(path, r);
         if (trace)
@@ -153,7 +153,17 @@ class Stage {
         devices[0] = device;
         mp.devices = devices;
         mp.n_gpu_layers = 0;
-        if (device) {
+        if (reference_layers) {
+            observer = trace;
+            // A complete graph with llama.cpp's own CPU/Vulkan offload is the capacity oracle.
+            check(!device && trace && r.input() && r.head() && reference_layers > 0 &&
+                      reference_layers < r.geometry.layers,
+                  "invalid mixed reference");
+            devices[0] = discrete_vulkan();
+            mp.n_gpu_layers = reference_layers + 1; // Projection counts as a separate layer.
+            mp.split_mode = LLAMA_SPLIT_MODE_NONE;
+            mp.main_gpu = 0;
+        } else if (device) {
             observer = trace ? trace : &audit;
             observer->required = ggml_backend_dev_buffer_type(device);
             mp.n_gpu_layers = r.geometry.layers + 1;
@@ -175,6 +185,16 @@ class Stage {
         model.reset(llama_model_load_from_file(path.c_str(), mp));
         check(bool(model), "weight allocation or load failed");
         telemetry["weights"] = audit_weights(model.get(), expected);
+        if (reference_layers) {
+            auto gpu = ggml_backend_dev_buffer_type(devices[0]);
+            for (auto &[name, t] : llama_internal_get_tensor_map(model.get())) {
+                bool on_gpu = name == "output.weight" || name == "output_norm.weight" ||
+                              (name.rfind("blk.", 0) == 0 &&
+                               std::stoi(name.substr(4)) >= r.geometry.layers - reference_layers);
+                check(on_gpu ? storage(t) == gpu : ggml_backend_buft_is_host(storage(t)),
+                      "unexpected reference placement: " + name);
+            }
+        }
         if (device)
             for (auto &[name, t] : llama_internal_get_tensor_map(model.get()))
                 check(storage(t) == observer->required, "off-device weight: " + name);
@@ -249,7 +269,7 @@ class Stage {
         }
         check(llama_process(ctx.get(), LLAMA_PROCESS_TYPE_DECODE, batch.get()) == 0,
               "forward pass failed");
-        if (devices[0]) {
+        if (devices[0] && observer->required) {
             check(!observer->failed && !observer->operations.empty(),
                   "missing accelerator operation audit");
             check(observer->misplaced.empty(), "unexpected fallback: " + observer->misplaced);
@@ -261,7 +281,7 @@ class Stage {
         Floats result(p, p + (r.head() ? vocab : rows * width));
         if (!position) {
             telemetry["kv"] = audit_kv(ctx.get(), r);
-            if (devices[0])
+            if (devices[0] && observer->required)
                 for (auto *t : llama_memory_get_tensors(llama_get_memory(ctx.get())))
                     check(storage(t) == observer->required, "off-device KV");
             account();

@@ -1,0 +1,7 @@
+{
+  "repository": "bartowski/Qwen2.5-32B-Instruct-GGUF",
+  "revision": "2116cbb385b8ce3a4d28cf3bf1cd2039a55821a6",
+  "artifact": "Qwen2.5-32B-Instruct-Q4_K_M.gguf",
+  "bytes": 19851336576,
+  "sha256": "2e5f6daea180dbc59f65a40641e94d3973b5dbaa32b3c0acf54647fa874e519e"
+}

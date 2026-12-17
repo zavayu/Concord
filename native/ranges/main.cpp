@@ -282,6 +282,7 @@ static json exercise() {
 }
 
 #include "accelerator.hpp"
+#include "capacity.hpp"
 
 static int number(const char *arg) {
     std::string value(arg);
@@ -300,8 +301,10 @@ int main(int argc, char **argv) {
             nullptr);
         llama_backend_init();
         json result;
-        if ((argc == 3 || argc == 4 || argc == 5) &&
-            (std::string(argv[1]) == "calibrate" || std::string(argv[1]) == "accelerate")) {
+        if (argc == 2 && std::string(argv[1]) == "capacity-reference")
+            result = capacity_reference();
+        else if ((argc == 3 || argc == 4 || argc == 5) &&
+                 (std::string(argv[1]) == "calibrate" || std::string(argv[1]) == "accelerate")) {
             check(argc < 4 || std::string(argv[3]) != "CUDA" ||
                       std::string(argv[1]) == "calibrate" || argc == 5,
                   "CUDA sweep requires independently calibrated limits");

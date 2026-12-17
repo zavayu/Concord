@@ -1,11 +1,12 @@
 // The M4 harness shares the deterministic M1 oracle, inputs and metric helpers.
 struct Variation {
     double boundary = 0, relative = 0, logit = 0, overlap = 0, min_overlap = 1, nll = 0, held = 0;
-    void hidden(const Floats &ref, const Floats &values) {
+    void hidden(const Floats &ref, const Floats &values, size_t row_width = width) {
+        check(row_width && ref.size() % row_width == 0, "residual shape");
         boundary = std::max(boundary, max_error(ref, values));
-        for (size_t p = 0; p < ref.size(); p += width) {
+        for (size_t p = 0; p < ref.size(); p += row_width) {
             double diff = 0, norm = 0;
-            for (size_t i = p; i < p + width; ++i) {
+            for (size_t i = p; i < p + row_width; ++i) {
                 double x = ref[i], d = x - values[i];
                 diff += d * d;
                 norm += x * x;
@@ -25,7 +26,7 @@ struct Variation {
         overlap += match / 5;
         ++calls;
         if (step.target >= 0) {
-            differences += greedy(v) != step.target;
+            differences += greedy(v, step.logits.size()) != step.target;
             nll += loss(v, step.target) - loss(step.logits, step.target);
             ++targets;
         }
