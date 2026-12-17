@@ -2,7 +2,7 @@
 
 Concord is a distributed inference engine for running a chosen language model across trusted computers. The client connects to its own machine. Concord decides whether to use local hardware, another computer, or a layer split across several peers.
 
-**Status · M3 complete on loopback.** Concord streams real Qwen CPU completions locally, on another authenticated peer or across a forced chain of peers. Windows and Linux tests use separate worker processes on one host. Physical GPU execution, automatic placement and the public API and CLI remain planned.
+**Status · M4 in progress.** Concord runs Qwen CPU and Vulkan stages on the desktop. Independent workers exchange activations over authenticated loopback connections. Laptop CUDA, physical capacity, automatic placement and the public API and CLI remain open.
 
 ## Start here
 
@@ -12,6 +12,7 @@ Concord is a distributed inference engine for running a chosen language model ac
 | [M1 runbook and evidence](docs/m1.md) | Verify every layer split and measure isolated stage memory |
 | [M2 runbook and benchmarks](docs/m2.md) | Run supervised workers, test crash recovery and compare against direct FFI |
 | [M3 authenticated peer tests](docs/m3.md) | Stream a split completion, verify independent processes and inspect traffic |
+| [M4 desktop results and laptop handoff](docs/m4.md) | Review GPU placement, mixed-backend failures and the CUDA test plan |
 | [Backend decision](docs/m0-backend.md) | Review dependency pins, operator scope and selective-loading patch points |
 | [Engineering specification](docs/specification.md) | Understand scope, invariants, placement, resource policy and interfaces |
 | [Runtime and peer contracts](docs/contracts.md) | Implement interoperable workers, leases, tensor transport and recovery |
@@ -20,7 +21,7 @@ Concord is a distributed inference engine for running a chosen language model ac
 
 The specification governs product behavior. The contracts refine it. The plan tracks delivery. Change these together when a decision changes. Historical documents describe only their tagged revision.
 
-**Next engineering task** — M4 will validate Vulkan and CUDA execution and measure the capacity of two physical computers. The decisive capacity test is a model that fits only when at least two peers contribute memory.
+**Next engineering task** — Establish the laptop CUDA baseline, then validate both GPU orders across the physical network. The decisive capacity test is a model that fits only when at least two peers contribute memory.
 
 ## Contributing
 

@@ -1,6 +1,6 @@
 # Concord implementation plan
 
-Revision 0.5 · 2026-12-16 · M0 through M3 passed locally. M4–M7 remain open. The [IPC spike](../ipc-bench/README.md) is evidence for M2 only. The [archived Python results](retirement.md) are a historical comparison.
+Revision 0.6 · 2026-12-16 · M0 through M3 passed locally. M4 is in progress. M5–M7 remain open. The [IPC spike](../ipc-bench/README.md) is evidence for M2 only. The [archived Python results](retirement.md) are a historical comparison.
 
 Use [C1–C7](specification.md) as product requirements and [contracts](contracts.md) for behavior. Work in small, reviewable commits. For each milestone record revision, dependencies, commands, test results, raw local evidence location, sanitized summary, failures and unresolved platform gaps. Change a gate only through a documented decision. Dates depend on hardware access and upstream integration.
 
@@ -65,7 +65,7 @@ Create modules as needed. Avoid empty scaffolding. Commit Rust lockfiles, native
 
 ### M4 — Heterogeneous acceleration and physical capacity · C1–C4
 
-Depends on M3. Hardware access is required to close this gate. Continue later simulation and policy work independently if unavailable.
+**Desktop checkpoint complete.** See the [Vulkan results, excluded placements and laptop handoff](m4.md). Laptop access is required to close this gate. Continue later simulation and policy work independently if unavailable.
 
 - Bring up CPU, Vulkan and CUDA individually. Verify all operators and actual placements. Report fallbacks and disallow unexpected CPU or disk spill in a forced test.
 - Compare AMD Vulkan and NVIDIA CUDA layer ranges in both orders. Test one-node CPU/GPU mixtures, both GPUs together and combinations including CPUs. Profile host staging and network links separately.
@@ -135,7 +135,7 @@ For each scenario compute placement regret as `(median_auto − best_matched_man
 
 ## 4. Immediate backlog and unresolved decisions
 
-1. Establish desktop Vulkan support, verify actual operator placement and measure accuracy against the CPU reference.
+1. Reproduce the CPU control on the laptop. Verify NVIDIA device, memory, driver, toolkit and power conditions.
 2. Establish laptop CUDA support, measure physical link profiles and test both heterogeneous split orders.
 3. Validate physical GPU and aggregate memory capacity. Retain M3 version one as a loopback baseline until cross-device validation.
 4. Resolve production pairing library, profile freshness, admission margins, model-family expansion and release license in small decision records with test evidence.
