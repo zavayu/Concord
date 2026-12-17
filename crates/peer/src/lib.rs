@@ -271,3 +271,6 @@ impl Drop for Peer {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

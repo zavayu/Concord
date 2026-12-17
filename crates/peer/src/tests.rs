@@ -1,0 +1,191 @@
+use super::*;
+
+fn pair(a: &Peer, b: &Peer) -> Result<()> {
+    a.enroll(b.contact(), b.id())?;
+    b.enroll(a.contact(), a.id())
+}
+fn peers() -> Result<(Peer, Peer)> {
+    let a = Peer::start(vec![], false)?;
+    let b = Peer::start(vec![Artifact::Qwen], true)?;
+    pair(&a, &b)?;
+    Ok((a, b))
+}
+fn hold(a: &Peer, b: &Peer, plan: &Plan) -> Result<Pipe> {
+    let mut p = a.node.dial(b.id())?;
+    p.binding = plan.binding();
+    p.send(Msg::Hello { plan: plan.clone() })?;
+    ensure(matches!(p.recv()?, Msg::Held), "rejected")?;
+    Ok(p)
+}
+fn idle(b: &Peer) {
+    let deadline = Instant::now() + Duration::from_secs(4);
+    while b.node.busy.load(Ordering::Acquire) {
+        assert!(Instant::now() < deadline, "stale reservation");
+        thread::sleep(Duration::from_millis(5));
+    }
+}
+#[test]
+fn enrollment_revocation_and_neighbors() -> Result<()> {
+    let (a, b) = peers()?;
+    let c = Peer::start(vec![Artifact::Qwen], true)?;
+    assert!(a.enroll(c.contact(), b.id()).is_err());
+    c.enroll(b.contact(), b.id())?;
+    assert!(c.profile(b.id()).is_err());
+    pair(&a, &c)?;
+    let p = a.plan(Artifact::Qwen, vec![b.span(0, 12), c.span(12, 24)], 1);
+    assert!(hold(&a, &b, &p).is_err());
+    pair(&b, &c)?;
+    let mut ctl = hold(&a, &b, &p)?;
+    b.revoke(c.id());
+    ctl.send(Msg::Load)?;
+    assert!(ctl.recv().is_err());
+    idle(&b);
+    a.profile(b.id())?;
+    b.revoke(a.id());
+    assert!(a.profile(b.id()).is_err());
+    Ok(())
+}
+#[test]
+fn exclusive_policy_and_replay() -> Result<()> {
+    let (a, b) = peers()?;
+    let c = Peer::start(vec![Artifact::Qwen], false)?;
+    pair(&c, &b)?;
+    let hidden = b.plan(Artifact::Qwen, vec![c.span(0, 24)], 1);
+    assert!(hold(&b, &c, &hidden).is_err());
+    let p = a.plan(Artifact::Qwen, vec![b.span(0, 24)], 1);
+    let first = hold(&a, &b, &p)?;
+    let next = c.plan(Artifact::Qwen, vec![b.span(0, 24)], 1);
+    assert!(hold(&c, &b, &next).is_err());
+    drop(first);
+    idle(&b);
+    assert!(hold(&a, &b, &p).is_err());
+    drop(hold(&c, &b, &next)?);
+    idle(&b);
+    Ok(())
+}
+#[test]
+fn rejects_changed_model_and_plan() -> Result<()> {
+    let (a, b) = peers()?;
+    for k in 0..6 {
+        let mut p = a.plan(Artifact::Qwen, vec![b.span(0, 24)], 1);
+        match k {
+            0 => p.artifact = Artifact::Tied,
+            1 => p.digest = Artifact::Tied.digest(),
+            2 => p.abi.push('!'),
+            3 => p.origin = b.id().into(),
+            4 => p.stages[0].end = 23,
+            _ => {
+                p.artifact = Artifact::Tied;
+                p.digest = Artifact::Tied.digest();
+            }
+        }
+        assert!(hold(&a, &b, &p).is_err());
+    }
+    Ok(())
+}
+fn raw(bytes: Vec<u8>) -> Pipe {
+    Pipe::new("test".into(), Box::new(std::io::Cursor::new(bytes)))
+}
+fn frame(seq: u64, version: u16, msg: Msg) -> Vec<u8> {
+    let bytes = serde_json::to_vec(&Envelope {
+        seq,
+        version,
+        binding: "binding".into(),
+        msg,
+    })
+    .unwrap();
+    let mut v = (bytes.len() as u32).to_be_bytes().to_vec();
+    v.extend(bytes);
+    v
+}
+#[test]
+fn partial_and_replayed_frames() {
+    let one = frame(1, VERSION, Msg::Ping);
+    for n in 0..one.len() {
+        assert!(raw(one[..n].to_vec()).recv().is_err())
+    }
+    let mut stream = raw([one.clone(), one].concat());
+    assert!(stream.recv().is_ok());
+    assert!(stream.recv().is_err());
+    assert!(raw(frame(1, VERSION + 1, Msg::Ping)).recv().is_err());
+    assert!(raw(u32::MAX.to_be_bytes().to_vec()).recv().is_err());
+    for (pos, width, n) in [(0, WIDTH, 4), (1, WIDTH, 0), (0, usize::MAX, 0)] {
+        let mut v = frame(
+            1,
+            VERSION,
+            Msg::Tensor {
+                pos,
+                rows: 1,
+                width,
+                bytes: WIDTH * 4,
+                format: "f32le".into(),
+            },
+        );
+        v.extend(vec![0; n]);
+        assert!(raw(v).get_rows(0, 1).is_err());
+    }
+}
+#[test]
+#[ignore = "M3 worker and verified fixture"]
+fn stale_step_does_not_rewrite_kv() -> Result<()> {
+    let (a, b) = peers()?;
+    let plan = a.plan(Artifact::Qwen, vec![b.span(0, 24)], 4);
+    let mut p = hold(&a, &b, &plan)?;
+    p.send(Msg::Load)?;
+    assert!(matches!(p.recv()?, Msg::Ready { .. }));
+    p.send(Msg::Wire)?;
+    p.expect_ok()?;
+    p.send(Msg::Prompt("Hello".into()))?;
+    let Msg::Count(n) = p.recv()? else { panic!() };
+    let first = || Msg::Step {
+        pos: 0,
+        rows: n,
+        token: None,
+    };
+    p.send(first())?;
+    assert!(matches!(p.recv()?, Msg::Done { .. }));
+    p.send(first())?;
+    assert!(p.recv().is_err());
+    idle(&b);
+    Ok(())
+}
+#[test]
+#[ignore = "M3 worker and verified fixture"]
+fn worker_loss_and_later_request() -> Result<()> {
+    let (a, b) = peers()?;
+    let c = Peer::start(vec![Artifact::Qwen], true)?;
+    pair(&a, &c)?;
+    pair(&b, &c)?;
+    let run = |f: &mut dyn FnMut(i32, &[u8]) -> Result<()>| {
+        a.generate(
+            Artifact::Qwen,
+            vec![b.span(0, 12), c.span(12, 24)],
+            "Write a paragraph about the ocean and its wildlife.",
+            8,
+            f,
+        )
+    };
+    let mut prefix = vec![];
+    let failed = run(&mut |id, _| {
+        prefix.push(id);
+        if prefix.len() == 3 {
+            c.node.kill.store(true, Ordering::Release);
+        }
+        Ok(())
+    });
+    assert!(failed.is_err());
+    assert_eq!(prefix.len(), 3);
+    idle(&b);
+    idle(&c);
+    let mut recovered = vec![];
+    run(&mut |id, _| {
+        recovered.push(id);
+        Ok(())
+    })?;
+    assert_eq!(recovered.len(), 8);
+    assert_eq!(&recovered[..3], prefix.as_slice());
+    assert!(run(&mut |_, _| Err("client cancelled".into())).is_err());
+    idle(&b);
+    idle(&c);
+    Ok(())
+}

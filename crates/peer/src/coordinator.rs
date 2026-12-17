@@ -39,7 +39,7 @@ impl Peer {
             upload_65536_us: start.elapsed().as_micros(),
         })
     }
-    fn plan(&self, artifact: Artifact, stages: Vec<Span>, limit: usize) -> Plan {
+    pub(super) fn plan(&self, artifact: Artifact, stages: Vec<Span>, limit: usize) -> Plan {
         Plan {
             origin: self.id().into(),
             request: self.node.serial.fetch_add(1, Ordering::Relaxed),
