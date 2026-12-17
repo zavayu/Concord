@@ -38,4 +38,3 @@ finally:
             command(p,{'op':'shutdown'});p.wait(timeout=20)
         except Exception:
             p.kill();p.wait()
-
