@@ -49,8 +49,7 @@ static json drift(const std::string &backend, int count) {
             if (!residual && name.rfind("ffn_inp-", 0) != 0 && name.rfind("ffn_out-", 0) != 0 &&
                 name.rfind("attn_norm-", 0) != 0 && name.rfind("ffn_norm-", 0) != 0 &&
                 name.rfind("ffn_up-", 0) != 0 && name.rfind("ffn_gate-", 0) != 0 &&
-                name.rfind("ffn_swiglu-", 0) != 0 && name.rfind("Qcur-", 0) != 0 &&
-                t->op != GGML_OP_GET_ROWS)
+                name.rfind("ffn_swiglu-", 0) != 0 && name.rfind("Qcur-", 0) != 0 && name != "embd")
                 return false;
             if (ask)
                 return true;
@@ -116,8 +115,6 @@ static json drift(const std::string &backend, int count) {
         test("blk.5.ffn_up.weight", "ffn_norm-5", 10445);
         test("blk.5.ffn_gate.weight", "ffn_norm-5", 10445);
         test("blk.5.ffn_down.weight", "ffn_swiglu-5", 3094);
-    }
-    if (count >= 6) {
         // Re-run the block from an identical input to separate local arithmetic
         // from the effects of upstream drift.
         auto &source = cpu.at("l_out-4").values;

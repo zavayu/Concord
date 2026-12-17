@@ -2,9 +2,10 @@
 #include <ggml-cpu.h>
 
 // Replay a single projection at the original batch size and with just the
-// second token. Both devices receive identical GGUF bytes and FP32 inputs.
+// selected token. Both devices receive identical GGUF bytes and FP32 inputs.
 static json replay(const std::string &path, ggml_backend_dev_t device, const std::string &weight,
-                   const Floats &input, const Floats &alt, int rows, size_t channel) {
+                   const Floats &input, const Floats &alt, int rows, size_t channel,
+                   size_t row_index = 1) {
     std::unique_ptr<gguf_context, decltype(&gguf_free)> file(
         gguf_init_from_file(path.c_str(), {true, nullptr}), gguf_free);
     check(bool(file), "weight directory");
@@ -14,8 +15,8 @@ static json replay(const std::string &path, ggml_backend_dev_t device, const std
     auto shape = gguf_get_tensor_ne(f, id);
     const int n = int(shape[0]), m = int(shape[1]);
     auto type = gguf_get_tensor_type(f, id);
-    check(rows >= 2 && input.size() == alt.size() && input.size() == size_t(n) * rows &&
-              channel < size_t(m),
+    check(rows >= 2 && row_index < size_t(rows) && input.size() == alt.size() &&
+              input.size() == size_t(n) * rows && channel < size_t(m),
           "projection shape");
     std::vector<uint8_t> bytes(gguf_get_tensor_size(f, id));
     std::ifstream stream(path, std::ios::binary);
@@ -43,11 +44,12 @@ static json replay(const std::string &path, ggml_backend_dev_t device, const std
         check(bool(buffer) && storage(out) == ggml_backend_dev_buffer_type(dev),
               "kernel placement");
         ggml_backend_tensor_set(w, bytes.data(), 0, bytes.size());
-        ggml_backend_tensor_set(v, x.data() + (single ? n : 0), 0, ggml_nbytes(v));
+        ggml_backend_tensor_set(v, x.data() + (single ? row_index * n : 0), 0, ggml_nbytes(v));
         check(ggml_backend_graph_compute(backend.get(), graph) == GGML_STATUS_SUCCESS,
               "kernel compute");
         Floats y(m);
-        ggml_backend_tensor_get(out, y.data(), single ? 0 : m * sizeof(float), m * sizeof(float));
+        ggml_backend_tensor_get(out, y.data(), single ? 0 : row_index * m * sizeof(float),
+                                m * sizeof(float));
         return y;
     };
     auto cpu = ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_CPU);
@@ -60,7 +62,7 @@ static json replay(const std::string &path, ggml_backend_dev_t device, const std
     auto decode = ggml_get_type_traits(type)->to_float;
     check(convert && decode && traits->vec_dot, "quantization traits");
     std::vector<uint8_t> packed(ggml_row_size(quant, n));
-    convert(input.data() + n, packed.data(), n);
+    convert(input.data() + row_index * n, packed.data(), n);
     Floats dot(m), reference(m), w(n);
     for (int i = 0; i < m; i++) {
         auto *row = bytes.data() + i * ggml_row_size(type, n);
@@ -68,7 +70,7 @@ static json replay(const std::string &path, ggml_backend_dev_t device, const std
         decode(row, w.data(), n);
         double sum = 0;
         for (int j = 0; j < n; j++)
-            sum += double(w[j]) * input[n + j];
+            sum += double(w[j]) * input[row_index * n + j];
         reference[i] = float(sum);
     }
     return {{"weight_type", ggml_type_name(type)},
@@ -82,6 +84,7 @@ static json replay(const std::string &path, ggml_backend_dev_t device, const std
             {"fp64_vs_gpu_single", compare_signal(reference, one)},
             {"gpu_batch_vs_single", compare_signal(b, one)},
             {"gpu_input_change", compare_signal(b, other)},
+            {"row", row_index},
             {"channel", channel},
             {"channel_cpu", a[channel]},
             {"channel_gpu", b[channel]},

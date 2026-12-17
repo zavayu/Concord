@@ -284,6 +284,7 @@ static json exercise() {
 #include "accelerator.hpp"
 #include "capacity.hpp"
 #include "drift.hpp"
+#include "middle.hpp"
 
 static int number(const char *arg) {
     std::string value(arg);
@@ -302,7 +303,9 @@ int main(int argc, char **argv) {
             nullptr);
         llama_backend_init();
         json result;
-        if (argc == 4 && std::string(argv[1]) == "drift")
+        if (argc == 3 && std::string(argv[1]) == "middle-drift")
+            result = middle_drift(argv[2]);
+        else if (argc == 4 && std::string(argv[1]) == "drift")
             result = drift(argv[2], number(argv[3]));
         else if (argc == 2 && std::string(argv[1]) == "capacity-reference")
             result = capacity_reference();
