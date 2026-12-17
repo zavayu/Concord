@@ -117,6 +117,11 @@ class Stage {
         check(bool(batch), "batch allocation failed");
         account();
     }
+    void reset_sequence() {
+        llama_memory_clear(llama_get_memory(ctx.get()), true);
+        position = 0;
+        telemetry["positions"] = 0;
+    }
     Tokens tokenize(const std::string &text) const {
         check(r.input() && text.size() <= 65536, "invalid tokenizer input");
         Tokens ids(window);

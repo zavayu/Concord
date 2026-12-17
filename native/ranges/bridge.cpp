@@ -1,0 +1,130 @@
+#include "bridge.hpp"
+#include "stage.hpp"
+#include "transfer.hpp"
+using namespace concord;
+
+namespace {
+struct Session {
+    uint64_t generation = 0, sequence = 0, request = 0;
+    std::unique_ptr<Stage> stage;
+    Range span{};
+    TransferDevice gpu;
+    void run(Frame &f, void *data) {
+        check(f.magic == version && f.generation && f.request && f.sequence == sequence + 1 &&
+                  f.bytes <= capacity,
+              "bad frame");
+        if (!generation) {
+            check(f.op == Hello && f.sequence == 1 && f.request == 1, "expected hello");
+            generation = f.generation;
+            request = 1;
+        } else {
+            check(f.op != Hello && f.generation == generation, "generation");
+            if (f.op == Reset)
+                ++request;
+            check(f.request == request, "request");
+        }
+        ++sequence;
+        auto shape = [&](uint64_t type, uint64_t rows, uint64_t cols) {
+            check(f.type == type && f.rows == rows && f.cols == cols &&
+                      f.bytes == rows * cols * (type == 3 ? 1 : 4),
+                  "shape");
+        };
+        auto output = [&](uint64_t type, uint64_t rows, uint64_t cols, const void *src) {
+            f.type = type;
+            f.rows = rows;
+            f.cols = cols;
+            f.bytes = rows * cols * 4;
+            check(f.bytes <= capacity, "output");
+            std::memcpy(data, src, f.bytes);
+        };
+        if (f.op != Tokenize && f.op != Forward && f.op != Transfer)
+            shape(0, 0, 0);
+        if (f.op != Load && f.op != Inspect)
+            check(!f.first && !f.end && !f.aux, "reserved");
+        switch (f.op) {
+        case Hello:
+            f.aux = capacity;
+            break;
+        case Inspect:
+        case Load: {
+            check(!stage && f.first < f.end && f.end <= blocks && f.aux >= 1 && f.aux <= 2, "plan");
+            span = {int(f.first), int(f.end)};
+            const std::string path = f.aux == 1 ? "models/qwen.gguf" : "models/tied.gguf";
+            if (f.op == Inspect)
+                f.aux = bytes_of(inspect(path, span));
+            else {
+                stage = std::make_unique<Stage>(path, span, 1024 * MiB);
+                f.aux = stage->telemetry.at("estimated_cpu").get<size_t>();
+            }
+            break;
+        }
+        case Tokenize: {
+            check(stage && f.bytes && f.bytes <= 65536, "text");
+            shape(3, 1, f.bytes);
+            auto ids = stage->tokenize(std::string(static_cast<char *>(data), f.bytes));
+            output(1, ids.size(), 1, ids.data());
+            break;
+        }
+        case Forward: {
+            check(stage && f.rows && f.rows <= 512, "batch");
+            shape(span.input() ? 1 : 2, f.rows, span.input() ? 1 : width);
+            Tokens ids;
+            Floats input;
+            if (span.input()) {
+                ids.resize(f.rows);
+                std::memcpy(ids.data(), data, f.bytes);
+            } else {
+                input.resize(f.rows * width);
+                std::memcpy(input.data(), data, f.bytes);
+            }
+            auto values = stage->forward(ids, input);
+            f.aux = stage->telemetry.at("positions").get<size_t>();
+            if (span.head()) {
+                auto id = greedy(values);
+                output(1, 1, 1, &id);
+            } else
+                output(2, f.rows, width, values.data());
+            break;
+        }
+        case Transfer:
+            check(f.rows && f.rows <= 512, "batch");
+            shape(2, f.rows, width);
+            gpu.roundtrip(data, f.bytes);
+            break;
+        case Reset:
+            check(bool(stage), "unloaded");
+            stage->reset_sequence();
+            break;
+        case Unload:
+        case Shutdown:
+            stage.reset();
+            break;
+        default:
+            throw std::runtime_error("operation");
+        }
+        f.op |= 0x100;
+    }
+};
+} // namespace
+API void *cc_create() noexcept {
+    try {
+        static const bool init = [] {
+            llama_log_set([](ggml_log_level, const char *, void *) {}, nullptr);
+            llama_backend_init();
+            return true;
+        }();
+        (void)init;
+        return new Session;
+    } catch (...) {
+        return nullptr;
+    }
+}
+API int cc_call(void *state, Frame *frame, void *data) noexcept {
+    try {
+        static_cast<Session *>(state)->run(*frame, data);
+        return 0;
+    } catch (...) {
+        return 1;
+    }
+}
+API void cc_destroy(void *state) noexcept { delete static_cast<Session *>(state); }
