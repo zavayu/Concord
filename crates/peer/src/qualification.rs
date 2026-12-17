@@ -191,6 +191,19 @@ impl Evidence {
             ..Default::default()
         }
     }
+    pub(super) fn boundary_report(&self) -> serde_json::Value {
+        serde_json::json!({"boundary":self.boundary,"relative":self.relative})
+    }
+    pub(super) fn boundary_passes(&self, limits: &serde_json::Value) -> Result<bool> {
+        Ok(self.boundary
+            <= limits["boundary"]
+                .as_f64()
+                .ok_or("missing boundary limit")?
+            && self.relative
+                <= limits["relative"]
+                    .as_f64()
+                    .ok_or("missing relative limit")?)
+    }
     pub(super) fn finish_capacity(&mut self, limits: &serde_json::Value) -> Result<bool> {
         ensure(self.targets == 32 && self.suffix == 9, "capacity evidence")?;
         self.calls = self.targets + self.suffix;

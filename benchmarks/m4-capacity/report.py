@@ -28,18 +28,47 @@ def audit(row, expected_cut):
     limits = read(FIXTURES / "m4-capacity-gates.json")["limits"]
     failed = [k for k, v in limits.items() if
               (m[k] < v if k in ("mean_top5", "min_top5") else m[k] > v)]
+    if "first" in r:
+        early = r["prefix_metrics"]
+        for k in ("boundary", "relative"):
+            check(0 <= early[k] < math.inf, "invalid prefix error")
+            if early[k] > limits[k]:
+                failed.append("prefix " + k)
     check(r["accepted"] is (not failed), "decision differs from frozen limits")
     check(("generation" in r) == r["accepted"], "generation policy")
     print("rejected by " + ", ".join(failed) if failed else "accepted")
     if not failed:
         g = r["generation"]
-        if expected_cut == 27:
+        if expected_cut == 27 and "first" not in r:
             gold = read(FIXTURES / "m4-capacity-reference.json")
             check(g["ids"] == gold["targets"] == row["prefix"]["generation"]["ids"], "tokens")
             check(m["boundary"] == m["logit"] == 0, "desktop parity")
         n = len(g["ids"])
         check(1 < n <= 32 and g["elapsed_us"] > g["first_us"] > 0, "generation")
         print(f"{n} tokens, warm decode {(n-1)*1e6/(g['elapsed_us']-g['first_us']):.2f} tokens/s")
+
+
+def hybrid(path, weights, local=False):
+    header, *trials = map(json.loads, path.read_text().splitlines())
+    check(header["loopback"] is local and header["mode"] == "hybrid-v1", "trial mode")
+    order = [("Cpu", 24)] if local else [("Cpu", 24), ("Cuda", 19), ("Cuda", 22), ("Cuda", 24)]
+    check(0 < len(trials) <= len(order), "unexpected trial count")
+    for i, r in enumerate(trials):
+        device, first = order[i]
+        check((r["middle"], r["first"]) == (device, first), "route order")
+        stages = [(r["prefix"]["allocations"], weights[:first], 8192),
+                  (r["other_allocations"], weights[first:27], 3072),
+                  (r["allocations"], weights[27:], 11776)]
+        for allocation, span, cap in stages:
+            model, kv, compute = allocation
+            check(sum(span) <= model <= sum(span) + MIB and kv == len(span)*8*MIB
+                  and compute > 0 and sum(allocation) <= cap*MIB, "span allocation")
+        print(device, first, "to 27")
+        audit({"result": r}, 27)
+        if device == "Cuda" and r["accepted"]:
+            check(i == len(trials)-1, "continued after acceptance")
+            return
+    check(len(trials) == len(order), "incomplete sweep")
 
 
 def main():
@@ -55,7 +84,10 @@ def main():
     audit(read(HERE / "repack-rejected.json"), 27)
     audit(read(HERE / "desktop-control.json"), 27)
     audit(read(HERE / "cuda-vulkan-22-rejected.json"), 22)
+    hybrid(HERE / "hybrid-loopback.jsonl", w, local=True)
     if len(sys.argv) == 2:
+        if sys.argv[1].endswith(".jsonl"):
+            return hybrid(Path(sys.argv[1]), w)
         physical = read(Path(sys.argv[1]))
         check(physical["loopback"] is False, "expected physical trial")
         audit(physical, 22)

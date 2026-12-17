@@ -50,6 +50,46 @@ fn manifest_binding(cut: u64, files: [&str; 3]) -> String {
 pub(super) fn binding(local: bool) -> String {
     manifest_binding(if local { 27 } else { 22 }, [REFERENCE, GATES, PIN])
 }
+// Every selected cut is present in the pinned full graph. No interpolation.
+#[derive(Clone, Copy, Debug)]
+struct Middle {
+    first: u64,
+    device: Device,
+}
+const CONTROL: Middle = Middle {
+    first: 24,
+    device: Device::Cpu,
+};
+const CUDA_STARTS: [u64; 3] = [19, 22, 24];
+
+fn middle_rows(
+    worker: &mut Session,
+    pipe: &mut Pipe,
+    first: u64,
+    pos: usize,
+    ids: &[i32],
+) -> Result<Vec<f32>> {
+    let out = if first == 0 {
+        worker.tokens(ids)?
+    } else {
+        let rows = pipe.receive_rows(pos, ids.len(), MODEL)?;
+        worker.rows(&rows)?
+    };
+    let Output::Rows(v) = out else {
+        return Err("expected residual".into());
+    };
+    Ok(v)
+}
+fn prefix_rows(worker: &mut Session, ids: &[i32]) -> Result<Vec<f32>> {
+    let Output::Rows(v) = worker.tokens(ids)? else {
+        return Err("expected prefix rows".into());
+    };
+    ensure(
+        v.len() == ids.len() * GEOMETRY.width,
+        "invalid prefix shape",
+    )?;
+    Ok(v)
+}
 impl Peer {
     fn capacity_preflight(&self, pin: &str, expected: &str) -> Result<()> {
         let mut p = self.node.dial(pin)?;
@@ -106,17 +146,95 @@ impl Peer {
                 && self.node.models.is_empty(),
             "isolated capacity peers required",
         )?;
-        let cut = if local { 27 } else { 22 };
-        let (device, begin, end, budget) = match (head, local, self.node.pool) {
-            (true, _, Pool::Vulkan) => (Device::Vulkan, cut, 64, if local { 11776 } else { 13200 }),
-            (false, true, Pool::Cpu) => (Device::Cpu, 0, cut, 10240),
-            (false, false, Pool::Cuda) => (Device::Cuda, 0, cut, 7328),
-            _ => return Err("wrong capacity role".into()),
-        };
-        let binding = binding(local);
-        self.capacity_preflight(pin, &binding)?;
-        eprintln!("32B manifests match. Checking the local model and loading assigned layers.");
+        self.capacity_preflight(pin, &binding(local))?;
+        eprintln!("32B manifests match. Checking the pinned model.");
         let _guard = verified_capacity_model()?;
+        self.run_capacity(pin, head, local, None)
+    }
+
+    /// Test the laptop CPU first, then replace the middle span with CUDA.
+    /// Neither the desktop nor the laptop accepts arbitrary remote plans.
+    pub fn hybrid_probe(
+        &self,
+        pin: &str,
+        head: bool,
+        mut record: impl FnMut(&Value) -> Result<()>,
+    ) -> Result<()> {
+        let _slot = self.node.reserve()?;
+        let local = self.addr.ip().is_loopback();
+        ensure(
+            self.id() != pin
+                && local == self.node.contact(pin)?.addr.ip().is_loopback()
+                && self.node.models.is_empty()
+                && self.node.pool == if head { Pool::Vulkan } else { Pool::Cpu },
+            "isolated hybrid peers required",
+        )?;
+        self.capacity_preflight(pin, &binding(local))?;
+        eprintln!("32B manifests match. Checking the pinned model.");
+        let _guard = verified_capacity_model()?;
+        let control = self.run_capacity(pin, head, local, Some(CONTROL))?;
+        record(&control)?;
+        if !local {
+            for first in CUDA_STARTS {
+                let report = self.run_capacity(
+                    pin,
+                    head,
+                    local,
+                    Some(Middle {
+                        first,
+                        device: Device::Cuda,
+                    }),
+                )?;
+                record(&report)?;
+                if report["accepted"] == true {
+                    return Ok(());
+                }
+            }
+        }
+        ensure(
+            control["accepted"] == true,
+            "no qualified three-stage route",
+        )
+    }
+
+    fn run_capacity(
+        &self,
+        pin: &str,
+        head: bool,
+        local: bool,
+        middle: Option<Middle>,
+    ) -> Result<Value> {
+        let first = middle.map_or(0, |m| m.first);
+        let cut = if local || first > 0 { 27 } else { 22 };
+        let (left, left_cap, right_cap) = match middle {
+            Some(m) => (m.device, 3072u64, 11776u64),
+            None if local => (Device::Cpu, 10240, 11776),
+            None => (Device::Cuda, 7328, 13200),
+        };
+        if first == 0 {
+            ensure(
+                self.node.pool
+                    == if head {
+                        Pool::Vulkan
+                    } else if local {
+                        Pool::Cpu
+                    } else {
+                        Pool::Cuda
+                    },
+                "wrong capacity role",
+            )?;
+        }
+        let (device, begin, end, budget, other_cap) = if head {
+            (Device::Vulkan, cut, 64, right_cap, left_cap << 20)
+        } else {
+            (left, first, cut, left_cap, right_cap << 20)
+        };
+        let binding = if first == 0 {
+            binding(local)
+        } else {
+            hash(format!("hybrid-v1/{}/{first}/{cut}/{left:?}", binding(local)).as_bytes())
+        };
+        eprintln!("Loading {device:?} layers {begin}..{end}");
         let gold: Value = serde_json::from_str(REFERENCE)?;
         let calibration: Value = serde_json::from_str(GATES)?;
         ensure(
@@ -149,16 +267,10 @@ impl Peer {
         // Derive both claims from the local pinned GGUF before loading either span here.
         let weights = worker.inspect(MODEL, begin, end)?;
         let partner_weights = if head {
-            worker.inspect(MODEL, 0, cut)?
+            worker.inspect(MODEL, first, cut)?
         } else {
             worker.inspect(MODEL, cut, 64)?
         };
-        let other_cap = match (head, local) {
-            (true, true) => 10240u64,
-            (false, true) => 11776,
-            (true, false) => 7328,
-            (false, false) => 13200,
-        } << 20;
         worker.timeout = Duration::from_secs(240);
         worker.set_budget(budget << 20)?;
         let start = Instant::now();
@@ -169,9 +281,39 @@ impl Peer {
             (weights..=weights + (1 << 20)).contains(&allocations[0]) && allocations[2] > 0,
             "invalid local weights",
         )?;
-        if !head {
+        let mut prefix = None;
+        let mut prefix_report = Value::Null;
+        let mut prefix_evidence = Evidence::capacity();
+        let prefix_index = if first > 0 {
+            cuts.iter()
+                .position(|x| x == first)
+                .ok_or("missing prefix reference")?
+        } else {
+            0
+        };
+        if head && first > 0 {
+            let mut cpu = Session::worker()?;
+            cpu.timeout = Duration::from_secs(240);
+            cpu.set_budget(8192 << 20)?;
+            let expected = cpu.inspect(MODEL, 0, first)?;
+            let start = Instant::now();
+            let estimate = cpu.load(MODEL, 0, first)?;
+            let load_us = start.elapsed().as_micros();
+            let actual = cpu.allocations()?;
             ensure(
-                worker.chat("Write a paragraph about the ocean and its wildlife.")? == prompt,
+                (expected..=expected + (1 << 20)).contains(&actual[0]) && actual[2] > 0,
+                "prefix allocation",
+            )?;
+            prefix_report = json!({"allocations":actual,"estimate":estimate,"load_us":load_us});
+            prefix = Some(cpu);
+        }
+        if let Some(encoder) = if !head && first == 0 {
+            Some(&mut worker)
+        } else {
+            prefix.as_mut()
+        } {
+            ensure(
+                encoder.chat("Write a paragraph about the ocean and its wildlife.")? == prompt,
                 "capacity prompt mismatch",
             )?;
         }
@@ -189,7 +331,7 @@ impl Peer {
             return Err("missing capacity info".into());
         };
         ensure(
-            other[1] == (if head { cut } else { 64 - cut }) * GEOMETRY.kv_bytes_per_layer
+            other[1] == (if head { cut - first } else { 64 - cut }) * GEOMETRY.kv_bytes_per_layer
                 && (partner_weights..=partner_weights + (1 << 20)).contains(&other[0])
                 && other[2] > 0
                 && other.iter().map(|&x| x as u128).sum::<u128>() <= other_cap as u128,
@@ -204,6 +346,12 @@ impl Peer {
         for (i, &label) in labels.iter().enumerate() {
             self.node.contact(pin)?;
             if head {
+                if let Some(cpu) = prefix.as_mut() {
+                    let v = prefix_rows(cpu, &inputs)?;
+                    let at = offset + GEOMETRY.vocab as usize + prefix_index * v.len();
+                    prefix_evidence.residual(&reference[at..at + v.len()], &v, MODEL)?;
+                    p.send_rows(pos, &v, MODEL)?;
+                }
                 let rows = p.receive_rows(pos, inputs.len(), MODEL)?;
                 let values = worker.scores(ScoreInput::Rows(&rows))?;
                 let logits = &reference[offset..offset + values.len()];
@@ -214,9 +362,7 @@ impl Peer {
                 offset += cuts.len() * rows.len();
                 p.send(Msg::Ok)?;
             } else {
-                let Output::Rows(rows) = worker.tokens(&inputs)? else {
-                    return Err("expected residual".into());
-                };
+                let rows = middle_rows(&mut worker, &mut p, first, pos, &inputs)?;
                 p.send_rows(pos, &rows, MODEL)?;
                 p.expect_ok()?;
             }
@@ -225,7 +371,8 @@ impl Peer {
         }
         let accepted = if head {
             ensure(offset == reference.len(), "incomplete reference")?;
-            let pass = evidence.finish_capacity(&calibration["limits"])?;
+            let pass = evidence.finish_capacity(&calibration["limits"])?
+                && prefix_evidence.boundary_passes(&calibration["limits"])?;
             p.send(Msg::CapacityGate(pass))?;
             pass
         } else {
@@ -238,18 +385,32 @@ impl Peer {
         if head {
             result["metrics"] = json!(evidence);
         }
+        if first > 0 {
+            result["first"] = json!(first);
+            result["middle"] = json!(format!("{left:?}"));
+            if head {
+                result["prefix"] = prefix_report;
+                result["prefix_metrics"] = prefix_evidence.boundary_report();
+            }
+        }
         if accepted {
             worker.reset()?;
+            if let Some(cpu) = prefix.as_mut() {
+                cpu.reset()?;
+            }
             p.send(Msg::Ok)?;
             p.expect_ok()?;
             let start = Instant::now();
             let mut ids = vec![];
-            let mut first = 0;
+            let mut first_us = 0;
             pos = 0;
             inputs = prompt;
             for i in 0..32 {
                 self.node.contact(pin)?;
                 let piece = if head {
+                    if let Some(cpu) = prefix.as_mut() {
+                        p.send_rows(pos, &prefix_rows(cpu, &inputs)?, MODEL)?;
+                    }
                     let v = p.receive_rows(pos, inputs.len(), MODEL)?;
                     let Output::Token(id) = worker.rows(&v)? else {
                         return Err("projection".into());
@@ -265,9 +426,7 @@ impl Peer {
                     })?;
                     (id, eos)
                 } else {
-                    let Output::Rows(rows) = worker.tokens(&inputs)? else {
-                        return Err("residual".into());
-                    };
+                    let rows = middle_rows(&mut worker, &mut p, first, pos, &inputs)?;
                     p.send_rows(pos, &rows, MODEL)?;
                     let Msg::Done {
                         position,
@@ -285,7 +444,7 @@ impl Peer {
                     (piece.id, piece.eos)
                 };
                 if i == 0 {
-                    first = start.elapsed().as_micros();
+                    first_us = start.elapsed().as_micros();
                 }
                 ids.push(piece.0);
                 if piece.1 {
@@ -295,11 +454,14 @@ impl Peer {
                 inputs = vec![piece.0];
             }
             result["generation"] =
-                json!({"ids":ids,"first_us":first,"elapsed_us":start.elapsed().as_micros()});
+                json!({"ids":ids,"first_us":first_us,"elapsed_us":start.elapsed().as_micros()});
         }
         p.send(Msg::Ok)?;
         p.expect_ok()?;
         worker.shutdown()?;
+        if let Some(cpu) = prefix {
+            cpu.shutdown()?;
+        }
         Ok(result)
     }
 }
@@ -307,6 +469,24 @@ impl Peer {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn both_boundaries_must_pass() -> Result<()> {
+        let gates: Value = serde_json::from_str(GATES)?;
+        let limits = &gates["limits"];
+        let mut evidence = Evidence::capacity();
+        let reference = vec![1.0f32; GEOMETRY.width];
+        evidence.residual(&reference, &reference, MODEL)?;
+        assert!(evidence.boundary_passes(limits)?);
+        let mut bad = reference.clone();
+        bad[1] = 3.;
+        evidence.residual(&reference, &bad, MODEL)?;
+        assert!(!evidence.boundary_passes(limits)?);
+        let mut relative = Evidence::capacity();
+        relative.residual(&reference, &vec![1.05f32; GEOMETRY.width], MODEL)?;
+        assert!(!relative.boundary_passes(limits)?);
+        Ok(())
+    }
+
     #[test]
     fn manifest_line_endings_only() {
         let lf = [REFERENCE, GATES, PIN].map(|s| s.replace("\r\n", "\n"));

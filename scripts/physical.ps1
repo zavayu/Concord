@@ -3,9 +3,11 @@ param(
     [ValidateSet('desktop','laptop')][string]$Role='laptop',
     [string]$Endpoint,
     [switch]$Capacity,
+    [switch]$Hybrid,
     [switch]$BuildOnly
 )
 $ErrorActionPreference='Stop'
+if ($Hybrid) { $Capacity = $true }
 Set-Location (Join-Path $PSScriptRoot '..')
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
 $vs = & $vswhere -latest -products '*' -version '[17.0,18.0)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
@@ -56,6 +58,15 @@ if ($Capacity) {
     if (!(Test-Path models/qwen32.gguf)) { throw 'Run scripts/capacity-model.ps1 first' }
     if ($Role -eq 'desktop' -and !(Test-Path private/capacity/reference.bin)) { throw 'Missing full-graph capacity reference' }
     $minFree = if ($Role -eq 'desktop') { 13200 } else { 7328 }
+    $mode = 'capacity'
+    if ($Hybrid) {
+        $mode = 'hybrid'
+        $minFree = if ($Role -eq 'desktop') { 11776 } else { 3072 }
+        $minRam = if ($Role -eq 'desktop') { 10240 } else { 3072 }
+        if ((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory * 1KB -lt $minRam * 1MB) {
+            throw "This trial needs $minRam MiB available system RAM."
+        }
+    }
     if ($Role -eq 'desktop') {
         $used = (Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory | Measure-Object DedicatedUsage -Maximum).Maximum
         if (!$used) { throw 'GPU counters unavailable' }
@@ -68,7 +79,7 @@ if ($Capacity) {
     if ($free -lt $minFree) { throw "Only $free MiB VRAM available. Close GPU workloads and retry with at least $minFree MiB." }
     Write-Host "Capacity trial on the M4 testbed. Approximately $free MiB free before load."
     $dir = New-Item -ItemType Directory -Force "private/capacity/$(Get-Date -Format yyyyMMdd-HHmmss)"
-    $helper = Start-Process target/release/examples/pair.exe -ArgumentList @($Role.ToLowerInvariant(), $Endpoint.Trim(), 'capacity') -NoNewWindow -PassThru
+    $helper = Start-Process target/release/examples/pair.exe -ArgumentList @($Role.ToLowerInvariant(), $Endpoint.Trim(), $mode) -NoNewWindow -PassThru
     $null = $helper.Handle
     & "$PSScriptRoot/capacity-samples.ps1" -Owner $helper.Id -OutputFile "$dir/samples.csv"
     $helper.WaitForExit()

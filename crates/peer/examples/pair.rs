@@ -9,7 +9,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-fn exchange(mut socket: TcpStream, own: Contact, desktop: bool) -> Result<Contact> {
+fn exchange(mut socket: TcpStream, own: Contact, desktop: bool, hybrid: bool) -> Result<Contact> {
     let remote = socket.peer_addr()?;
     if !private_endpoint(remote) {
         return Err("private network required".into());
@@ -17,15 +17,16 @@ fn exchange(mut socket: TcpStream, own: Contact, desktop: bool) -> Result<Contac
     socket.set_read_timeout(Some(Duration::from_secs(10)))?;
     socket.set_write_timeout(Some(Duration::from_secs(10)))?;
     let (addr, der) = own.export();
-    socket.write_all(b"CM4A")?;
+    let magic = if hybrid { b"CM4H" } else { b"CM4A" };
+    socket.write_all(magic)?;
     socket.write_all(&addr.port().to_be_bytes())?;
     socket.write_all(&(der.len() as u16).to_be_bytes())?;
     socket.write_all(&der)?;
     let mut h = [0; 8];
     socket.read_exact(&mut h)?;
     let n = u16::from_be_bytes([h[6], h[7]]) as usize;
-    if &h[..4] != b"CM4A" || !(1..=8192).contains(&n) {
-        return Err("invalid contact header".into());
+    if &h[..4] != magic || !(1..=8192).contains(&n) {
+        return Err("invalid contact header or different trial modes".into());
     }
     let mut bytes = vec![0; n];
     socket.read_exact(&mut bytes)?;
@@ -68,7 +69,8 @@ fn wait(peer: &Peer, id: &str, seconds: u64) -> Result<Trial> {
 }
 fn main() -> Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
-    let capacity = args.len() == 3 && args[2] == "capacity";
+    let hybrid = args.len() == 3 && args[2] == "hybrid";
+    let capacity = hybrid || (args.len() == 3 && args[2] == "capacity");
     if args.len() != 2 && !capacity {
         return Err("expected role and private desktop endpoint".into());
     }
@@ -82,7 +84,7 @@ fn main() -> Result<()> {
         return Err("private address required".into());
     }
     let smoke = endpoint.ip().is_loopback();
-    let pools = if capacity && smoke {
+    let pools = if hybrid || (capacity && smoke) {
         [Pool::Vulkan, Pool::Cpu]
     } else if smoke {
         [Pool::Vulkan; 2]
@@ -136,7 +138,7 @@ fn main() -> Result<()> {
                     s
                 }
             };
-            partner = Some(exchange(connection, own, desktop)?);
+            partner = Some(exchange(connection, own, desktop, hybrid)?);
             Ok(())
         },
     )?;
@@ -155,6 +157,33 @@ fn main() -> Result<()> {
         println!("Paired. Checking 32B test compatibility.");
         let dir = std::path::Path::new("private/capacity");
         std::fs::create_dir_all(dir)?;
+        if hybrid {
+            let path = dir.join(format!(
+                "{}-hybrid-{}.jsonl",
+                args[0],
+                if smoke { "loopback" } else { "physical" }
+            ));
+            let mut log = std::fs::File::create(path)?;
+            writeln!(
+                log,
+                "{}",
+                json!({"profile":profile,"loopback":smoke,"mode":"hybrid-v1"})
+            )?;
+            let mut cuda = false;
+            peer.hybrid_probe(&id, desktop, |row| {
+                println!("{row}");
+                writeln!(log, "{row}")?;
+                log.flush()?;
+                cuda |= row["accepted"] == true && row["middle"] == "Cuda";
+                Ok(())
+            })?;
+            if cuda {
+                println!("Qualified a CPU/CUDA/Vulkan route.")
+            } else {
+                println!("Only the CPU middle stage qualified. No CUDA placement approved.")
+            }
+            return Ok(());
+        }
         let path = dir.join(format!(
             "{}-{}.json",
             args[0],

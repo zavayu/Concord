@@ -18,6 +18,16 @@ The [CUDA to Vulkan trial](../benchmarks/m4-capacity/cuda-vulkan-22-rejected.jso
 
 The other five checks passed. A matching top token does not bound the rest of the distribution. The reference runs its first 27 blocks on CPU, while this placement runs the first 22 on CUDA. The measurements alone cannot isolate a particular kernel or position.
 
+## CPU-assisted physical follow-up
+
+Use the existing model. Update both checkouts to the same test branch tip. On the desktop run `powershell -NoProfile -File scripts/physical.ps1 -Role desktop -Hybrid`. On the laptop run `powershell -NoProfile -File scripts/physical.ps1 -Hybrid`. Confirm the new pairing code once. This mode uses a distinct handshake and refuses a peer running the two-stage helper.
+
+The desktop CPU runs the prefix, then sends its residuals to the laptop. The laptop sends its outputs back to the desktop Vulkan worker for blocks 27–63 and projection. The first route uses the laptop CPU for blocks 24–26. It controls for the network and the extra split. Subsequent routes try CUDA starting at block 19, 22, then 24, ending before block 27. The first passing CUDA route stops the search. Selecting the longest CUDA span first is a test order, not a performance prediction. This experiment uses system RAM for weights and cannot qualify a GPU-only placement.
+
+Every attempt loads fresh workers. The desktop checks both boundaries against their own recorded slices, then checks the logits. All original bounds apply independently. Only a passing attempt generates free tokens. A CPU success never authorizes CUDA. If all CUDA attempts fail, a passing CPU control is still retained. If a worker fails, keep the partial log.
+
+The [three-stage loopback control](../benchmarks/m4-capacity/hybrid-loopback.jsonl) matched both boundaries and the full logits exactly, with the same 32 output IDs on both processes. This control used two CPU workers and Vulkan on the desktop. Audit a completed physical sweep with `python benchmarks/m4-capacity/report.py private/capacity/desktop-hybrid-physical.jsonl`. The timestamped Windows samples and role-specific JSONL reports stay local.
+
 ## Geometry and admission
 
 Only the original Qwen2 fixtures and this reviewed dense profile are supported. The loader checks GGUF metadata and the entire tensor directory before selective loading. The large profile has 64 blocks, hidden width 5,120, intermediate width 27,648, 40 query heads, eight KV heads and vocabulary 152,064. The 2,048-position FP16 KV cache uses 8 MiB per layer. The worker protocol now uses a 10 MiB shared slot for a full 512-row FP32 batch. Rebuild both workers and Rust clients together.
