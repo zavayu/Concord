@@ -122,11 +122,21 @@ class Stage {
         position = 0;
         telemetry["positions"] = 0;
     }
-    Tokens tokenize(const std::string &text) const {
+    std::pair<std::string, bool> piece(int id) const {
+        check(r.head() && id >= 0 && id < vocab, "invalid piece");
+        auto v = llama_model_get_vocab(model.get());
+        if (llama_vocab_is_eog(v, id))
+            return {"", true};
+        char buf[512];
+        int n = llama_token_to_piece(v, id, buf, sizeof(buf), 0, false);
+        check(n >= 0, "oversized piece");
+        return {std::string(buf, n), false};
+    }
+    Tokens tokenize(const std::string &text, bool special = false) const {
         check(r.input() && text.size() <= 65536, "invalid tokenizer input");
         Tokens ids(window);
         auto n = llama_tokenize(llama_model_get_vocab(model.get()), text.data(), int(text.size()),
-                                ids.data(), window, false, false);
+                                ids.data(), window, false, special);
         check(n > 0, "tokenization failed");
         ids.resize(n);
         return ids;

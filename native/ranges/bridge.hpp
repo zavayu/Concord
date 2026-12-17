@@ -17,7 +17,9 @@ enum Op : uint64_t {
     Reset,
     Unload,
     Shutdown,
-    Transfer
+    Transfer,
+    Chat,
+    Piece
 };
 #ifdef _WIN32
 #ifdef CONCORD_EXPORT

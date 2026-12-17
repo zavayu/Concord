@@ -179,7 +179,8 @@ impl Session {
         let valid = match op {
             1 => aux == CAP as u64,
             2 | 3 => aux > 0 && aux <= 1 << 30,
-            4 => aux == 0 && t == 1 && (1..=2048).contains(&r) && c == 1 && n == 4 * r,
+            4 | 10 => aux == 0 && t == 1 && (1..=2048).contains(&r) && c == 1 && n == 4 * r,
+            11 => aux <= 1 && t == 3 && r == 1 && c == n && n <= 512,
             5 => {
                 let head = self.span.ok_or_else(|| bad("no stage"))?.1 == 24;
                 let expected = if head {
@@ -240,6 +241,20 @@ impl Session {
     pub fn tokenize(&mut self, text: &str) -> io::Result<Vec<i32>> {
         let (_, v) = self.command(4, [3, 1, text.len() as u64], text.as_bytes(), [0; 3])?;
         Ok(bytemuck::pod_collect_to_vec(&v))
+    }
+    pub fn chat(&mut self, prompt: &str) -> io::Result<Vec<i32>> {
+        if prompt.contains("<|") || prompt.len() > 60000 {
+            return Err(bad("invalid prompt"));
+        }
+        let text = format!(
+            "<|im_start|>system\nYou are Qwen, created by Alibaba Cloud. You are a helpful assistant.<|im_end|>\n<|im_start|>user\n{prompt}<|im_end|>\n<|im_start|>assistant\n"
+        );
+        let (_, v) = self.command(10, [3, 1, text.len() as u64], text.as_bytes(), [0; 3])?;
+        Ok(bytemuck::pod_collect_to_vec(&v))
+    }
+    pub fn piece(&mut self, id: i32) -> io::Result<(Vec<u8>, bool)> {
+        let (eos, v) = self.command(11, [1, 1, 1], &id.to_le_bytes(), [0; 3])?;
+        Ok((v, eos == 1))
     }
     pub fn tokens(&mut self, ids: &[i32]) -> io::Result<Output> {
         self.forward(1, ids.len(), 1, bytemuck::cast_slice(ids))

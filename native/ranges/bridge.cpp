@@ -39,7 +39,8 @@ struct Session {
             check(f.bytes <= capacity, "output");
             std::memcpy(data, src, f.bytes);
         };
-        if (f.op != Tokenize && f.op != Forward && f.op != Transfer)
+        if (f.op != Tokenize && f.op != Chat && f.op != Piece && f.op != Forward &&
+            f.op != Transfer)
             shape(0, 0, 0);
         if (f.op != Load && f.op != Inspect)
             check(!f.first && !f.end && !f.aux, "reserved");
@@ -61,10 +62,24 @@ struct Session {
             }
             break;
         }
+        case Piece: {
+            check(bool(stage), "unloaded");
+            shape(1, 1, 1);
+            int id;
+            std::memcpy(&id, data, 4);
+            auto [text, eos] = stage->piece(id);
+            f.type = 3;
+            f.bytes = f.cols = text.size();
+            f.aux = eos;
+            std::memcpy(data, text.data(), text.size());
+            break;
+        }
+        case Chat:
         case Tokenize: {
             check(stage && f.bytes && f.bytes <= 65536, "text");
             shape(3, 1, f.bytes);
-            auto ids = stage->tokenize(std::string(static_cast<char *>(data), f.bytes));
+            auto ids =
+                stage->tokenize(std::string(static_cast<char *>(data), f.bytes), f.op == Chat);
             output(1, ids.size(), 1, ids.data());
             break;
         }
