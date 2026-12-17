@@ -1,12 +1,20 @@
 #pragma once
 #include "ownership.hpp"
+#include <algorithm>
+#include <cstdlib>
 #include <cmath>
 #include <cstring>
 #include <vector>
 
 namespace concord {
 using Floats = std::vector<float>;
+using Tokens = std::vector<llama_token>;
 using Rows = std::map<int, Floats>;
+
+inline llama_token greedy(const Floats &scores) {
+    check(scores.size() == vocab, "expected projected logits");
+    return int(std::max_element(scores.begin(), scores.end()) - scores.begin());
+}
 
 // Callback for a monolithic reference. Save all positions at the requested cuts.
 struct Trace {
@@ -61,7 +69,8 @@ class Stage {
 
   public:
     json telemetry;
-    Stage(const std::string &path, Range span, size_t budget, Trace *trace = nullptr)
+    Stage(const std::string &path, Range span, size_t budget, Trace *trace = nullptr,
+          decltype(&llama_init_from_model) allocate = llama_init_from_model)
         : r(span), cap(budget) {
         const auto expected = inspect(path, r);
         const size_t weights = bytes_of(expected), kv = (r.end - r.first) * MiB;
@@ -102,21 +111,34 @@ class Stage {
             cp.cb_eval = Trace::observe;
             cp.cb_eval_user_data = trace;
         }
-        ctx.reset(llama_init_from_model(model.get(), cp));
+        ctx.reset(allocate(model.get(), cp));
         check(bool(ctx), "context allocation failed");
         batch.reset(llama_batch_ext_init(ctx.get()));
         check(bool(batch), "batch allocation failed");
         account();
     }
+    Tokens tokenize(const std::string &text) const {
+        check(r.input() && text.size() <= 65536, "invalid tokenizer input");
+        Tokens ids(window);
+        auto n = llama_tokenize(llama_model_get_vocab(model.get()), text.data(), int(text.size()),
+                                ids.data(), window, false, false);
+        check(n > 0, "tokenization failed");
+        ids.resize(n);
+        return ids;
+    }
     // Token and embedding batches use the same global sequence positions.
     // The first span performs embedding lookup, the last applies norm + projection.
-    Floats forward(const std::vector<llama_token> &ids, const Floats &input = {}) {
+    Floats forward(const Tokens &ids, const Floats &input = {}) {
         check((r.input() && input.empty()) ||
                   (!r.input() && ids.empty() && input.size() % width == 0),
               "wrong stage input");
         const auto rows = r.input() ? ids.size() : input.size() / width;
         check(rows && rows <= 512 && position + rows <= window,
               "invalid batch or exhausted context");
+        for (int id : ids)
+            check(id >= 0 && id < vocab, "invalid token ID");
+        for (float x : input)
+            check(std::isfinite(x), "nonfinite activation");
         llama_batch_ext_clear(batch.get());
         for (size_t i = 0; i < rows; i++) {
             const llama_pos pos = position + int(i);

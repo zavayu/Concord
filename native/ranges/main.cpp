@@ -12,7 +12,6 @@
 #endif
 
 using namespace concord;
-using Tokens = std::vector<llama_token>;
 
 static uint64_t peak_rss() {
 #ifdef _WIN32
@@ -39,8 +38,6 @@ struct Step {
     Floats logits;
     int target = -1;
 };
-
-static int greedy(const Floats &x) { return int(std::max_element(x.begin(), x.end()) - x.begin()); }
 
 static std::vector<Step> reference(const std::string &path, const json &gold,
                                    const std::set<int> &cuts) {
@@ -99,7 +96,7 @@ static std::set<int> top5(const Floats &v) {
 static double loss(const Floats &v, int id) {
     double total = 0;
     for (float x : v)
-        total += std::exp(double(x) - v[id]);
+        total += std::exp(double(x) - v.at(id));
     return std::log(total);
 }
 
@@ -159,7 +156,7 @@ static json verify(const char *name, int requested) {
     auto gold = read("fixtures/linux.json").at(name);
 #endif
     std::set<int> cuts;
-    if (requested)
+    if (requested != -1)
         cuts.insert(requested);
     else if (spec.at("cuts") == "all") {
         for (int i = 1; i < blocks; ++i)
@@ -187,6 +184,81 @@ static json probe(const std::string &path, Range r, size_t cap) {
     return stage.telemetry;
 }
 
+template <class F> static void expect_error(const std::string &why, F operation) {
+    try {
+        operation();
+    } catch (const std::runtime_error &e) {
+        check(std::string(e.what()).find(why) != std::string::npos, e.what());
+        return;
+    }
+    throw std::runtime_error("expected rejection: " + why);
+}
+
+static json exercise() {
+    const std::string path = "models/qwen.gguf";
+    // Fail the context factory after real weights have been allocated. Unwind and retry.
+    expect_error("context allocation failed", [&] {
+        Stage fail(path, {0, 1}, 512 * MiB, nullptr,
+                   [](llama_model *, llama_context_params) -> llama_context * { return nullptr; });
+    });
+    {
+        Stage one(path, {0, 1}, 512 * MiB);
+        expect_error("invalid token", [&] { one.forward({vocab}); });
+        for (int i = 0; i < window / 512; ++i)
+            one.forward(Tokens(512, 12));
+        expect_error("exhausted context", [&] { one.forward({12}); });
+    }
+
+    // A held-out continuation, independent of greedy fixture generation.
+    const std::string text = "At low tide the footprints crossed the sand. A flock of birds "
+                             "circled above the empty pier.";
+    Trace trace;
+    trace.cuts = {1, 23};
+    Tokens ids;
+    std::vector<Floats> expected;
+    {
+        Stage oracle(path, {0, blocks}, 1024 * MiB, &trace);
+        ids = oracle.tokenize(text);
+        for (size_t i = 0; i + 1 < ids.size(); ++i)
+            expected.push_back(oracle.forward({ids[i]}));
+    }
+    Stage first(path, {0, 1}, 512 * MiB), middle(path, {1, 23}, 512 * MiB),
+        last(path, {23, 24}, 512 * MiB);
+    expect_error("wrong stage input", [&] { middle.forward({}, Floats(width - 1)); });
+    auto step = [&](int id) { return last.forward({}, middle.forward({}, first.forward({id}))); };
+    double full = 0, staged = 0, max_delta = 0;
+    for (size_t i = 0; i < expected.size(); ++i) {
+        const auto scores = step(ids[i]);
+        max_delta = std::max(max_delta, max_error(expected[i], scores));
+        full += loss(expected[i], ids[i + 1]);
+        staged += loss(scores, ids[i + 1]);
+    }
+    const double n = double(expected.size());
+    const auto limits = read("fixtures/m1.json").at("same_build");
+    check(n > 0 && max_delta <= limits.at("max_abs_logit").get<double>() &&
+              std::abs(full - staged) / n <= limits.at("max_abs_log_perplexity").get<double>(),
+          "held-out divergence");
+    Tokens free_run;
+    auto token = ids.back();
+    for (int i = 0; i < 8; ++i) {
+        token = greedy(step(token));
+        free_run.push_back(token);
+    }
+    return {{"heldout_tokens", expected.size()},
+            {"oracle_ppl", std::exp(full / n)},
+            {"three_stage_ppl", std::exp(staged / n)},
+            {"max_abs_logit", max_delta},
+            {"free_run", free_run},
+            {"middle", middle.telemetry}};
+}
+
+static int number(const char *arg) {
+    std::string value(arg);
+    check(!value.empty() && value.find_first_not_of("0123456789") == std::string::npos,
+          "expected unsigned integer");
+    return std::stoi(value);
+}
+
 int main(int argc, char **argv) {
     try {
         llama_log_set(
@@ -197,14 +269,15 @@ int main(int argc, char **argv) {
             nullptr);
         llama_backend_init();
         json result;
-        if (argc == 6 && std::string(argv[1]) == "probe")
-            result = probe(argv[2], {std::stoi(argv[3]), std::stoi(argv[4])},
-                           std::stoull(argv[5]) * MiB);
+        if (argc == 2 && std::string(argv[1]) == "exercise")
+            result = exercise();
+        else if (argc == 6 && std::string(argv[1]) == "probe")
+            result = probe(argv[2], {number(argv[3]), number(argv[4])}, number(argv[5]) * MiB);
         else if ((argc == 3 || argc == 4) && std::string(argv[1]) == "verify")
-            result = verify(argv[2], argc == 4 ? std::stoi(argv[3]) : 0);
+            result = verify(argv[2], argc == 4 ? number(argv[3]) : -1);
         else
-            throw std::runtime_error(
-                "usage: concord-ranges verify CASE [CUT] | probe MODEL BEGIN END CAP_MIB");
+            throw std::runtime_error("usage: concord-ranges verify CASE [CUT] | probe MODEL BEGIN "
+                                     "END CAP_MIB | exercise");
         llama_backend_free();
         std::cout << result.dump() << "\n";
     } catch (const std::exception &e) {
