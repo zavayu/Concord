@@ -1,4 +1,4 @@
-name: Native CPU reference
+name: Native CPU reference and ranges
 on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
@@ -9,7 +9,7 @@ jobs:
       matrix:
         os: [ubuntu-24.04, windows-2022]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       RUSTUP_TOOLCHAIN: 1.98.1
     steps:
@@ -26,17 +26,22 @@ jobs:
         run: |
           python3 -m venv .venv
           .venv/bin/pip install --require-hashes --only-binary=:all: -r .github/format-requirements.txt
-          .venv/bin/clang-format --dry-run --Werror native/reference.cpp
+          .venv/bin/clang-format --dry-run --Werror native/reference.cpp native/ranges/*.cpp native/ranges/*.hpp
           cmake -S native -B target/native -DCMAKE_BUILD_TYPE=Release
           cmake --build target/native --target concord-reference --parallel 3
+          cmake -S native/ranges -B target/m1 -DCMAKE_BUILD_TYPE=Release
+          cmake --build target/m1 --target concord-ranges --parallel 3
       - name: Compile on Windows
         if: runner.os == 'Windows'
         shell: cmd
         run: |
           call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
           cmake -S native -B target/native -G Ninja -DCMAKE_BUILD_TYPE=Release || exit /b 1
-          cmake --build target/native --target concord-reference --parallel 3
+          cmake --build target/native --target concord-reference --parallel 3 || exit /b 1
+          cmake -S native/ranges -B target/m1 -G Ninja -DCMAKE_BUILD_TYPE=Release || exit /b 1
+          cmake --build target/m1 --target concord-ranges --parallel 3
       - run: cargo run --locked --release -- fetch
       - run: cargo test --locked --test invalid -- --ignored
       - run: cargo run --locked --release -- check
       - run: cargo run --locked --release -- replay
+      - run: cargo test --locked --test ranges -- --ignored --test-threads=1
