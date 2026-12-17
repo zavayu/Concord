@@ -1,6 +1,6 @@
 # Concord implementation plan
 
-Revision 0.2 · 2026-12-16 · M0 passed locally. M1–M7 remain open. The [IPC spike](../ipc-bench/README.md) is evidence for M2 only. The [archived Python results](retirement.md) are a historical comparison.
+Revision 0.3 · 2026-12-16 · M0 and M1 passed locally. M2–M7 remain open. The [IPC spike](../ipc-bench/README.md) is evidence for M2 only. The [archived Python results](retirement.md) are a historical comparison.
 
 Use [C1–C7](specification.md) as product requirements and [contracts](contracts.md) for behavior. Work in small, reviewable commits. For each milestone record revision, dependencies, commands, test results, raw local evidence location, sanitized summary, failures and unresolved platform gaps. Change a gate only through a documented decision. Dates depend on hardware access and upstream integration.
 
@@ -35,7 +35,7 @@ Create modules as needed. Avoid empty scaffolding. Commit Rust lockfiles, native
 
 ### M1 — Selective loader and range execution · C1, C3
 
-Depends on M0. Prove the highest-risk change before orchestration work.
+**Passed locally on Windows and Linux under WSL2.** See [M1 evidence and commands](m1.md). The tests use the M0 CPU fixtures on one host.
 
 - Parse metadata without materializing all weights. Implement owned block intervals, explicit embedding/head ownership, per-layer KV, per-pool byte estimates and actual allocation instrumentation.
 - Expose embedding, range prefill, range decode and projection/sampling calls. Compare a full graph to two staged graphs in one process. Test every legal cut in the small fixture including the first and last interior boundaries.
@@ -135,7 +135,7 @@ For each scenario compute placement regret as `(median_auto − best_matched_man
 
 ## 4. Immediate backlog and unresolved decisions
 
-1. Keep the M0 reference unmodified as a control. Start a separate range-enabled build using the [patch map](m0-backend.md).
-2. Implement range ownership and allocation accounting for Qwen2. Compare staged and monolithic logits before adding sockets.
-3. Promote the IPC spike to a fault-tested native harness. Freeze wire version one only after the split path is measured.
-4. Resolve production pairing library, profile freshness, admission margins, model-family expansion and release license in small decision records with test evidence. Native implementation, Linux execution and physical dual-host results remain future work.
+1. Keep M0 and M1 as numerical controls. Reuse the same stage implementation for direct FFI and a supervised C++ child.
+2. Exercise shared-memory slot ownership, cancellation and crash recovery before measuring warm IPC overhead. Keep the original IPC spike as a control.
+3. Freeze wire version one only after the split path is measured. Physical dual-host capacity and accelerator measurements remain open.
+4. Resolve production pairing library, profile freshness, admission margins, model-family expansion and release license in small decision records with test evidence.

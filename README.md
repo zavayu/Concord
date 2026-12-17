@@ -2,13 +2,14 @@
 
 Concord is a distributed inference engine for running a chosen language model across trusted computers. The client connects to its own machine. Concord decides whether to use local hardware, another computer, or a layer split across several peers.
 
-**Status · M0 complete.** Build and verify the [native CPU reference](docs/m0.md) on Windows or Linux. The Rust fixture harness runs real Qwen inference through a C++ executable. The [shared-memory experiment](ipc-bench/README.md) remains separate. The distributed service and `concord` CLI are still planned.
+**Status · M1 complete.** Concord can split Qwen inference into CPU stages within one process on Windows and Linux. Each stage loads its assigned layers and keeps its own KV cache. The [shared-memory experiment](ipc-bench/README.md) remains separate. The distributed service and `concord` CLI are still planned.
 
 ## Start here
 
 | Document | Use it to |
 |---|---|
 | [M0 runbook and evidence](docs/m0.md) | Build the oracle, fetch verified fixtures and check numerical results |
+| [M1 runbook and evidence](docs/m1.md) | Verify every layer split and measure isolated stage memory |
 | [Backend decision](docs/m0-backend.md) | Review dependency pins, operator scope and selective-loading patch points |
 | [Engineering specification](docs/specification.md) | Understand scope, invariants, placement, resource policy and interfaces |
 | [Runtime and peer contracts](docs/contracts.md) | Implement interoperable workers, leases, tensor transport and recovery |
@@ -17,7 +18,7 @@ Concord is a distributed inference engine for running a chosen language model ac
 
 The specification governs product behavior. The contracts refine it. The plan tracks delivery. Change these together when a decision changes. Historical documents describe only their tagged revision.
 
-**Next engineering task** — M1 will prove selective layer loading and staged execution against the M0 reference. The decisive capacity test is a model that fits only when at least two peers contribute memory.
+**Next engineering task** — M2 will run the native stages in supervised worker processes and measure shared-memory overhead against direct FFI. The decisive capacity test is a model that fits only when at least two peers contribute memory.
 
 ## Contributing
 
