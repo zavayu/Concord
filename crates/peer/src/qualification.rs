@@ -326,8 +326,7 @@ impl Node {
                 && *peer == p.peer
                 && (first || self.id == t.last)
                 && self.pool == if first { t.left } else { t.right }
-                && self.shared
-                && self.models.contains(&artifact),
+                && self.permits(artifact, peer),
             "qualification policy",
         )?;
         ensure(
@@ -342,6 +341,7 @@ impl Node {
         )?;
         let guard = self.reserve()?;
         self.contact(peer)?;
+        self.resolve(artifact, peer)?;
         if !initiator {
             let mut last = self.last.lock().unwrap();
             let old = last.entry(peer.clone()).or_default();
@@ -355,8 +355,8 @@ impl Node {
             p.send(Msg::Ok)?
         }
         let (begin, end) = if first { (0, t.cut) } else { (t.cut, 24) };
-        let (mut device, _) = artifact.load(self.pool, begin, end)?;
-        let (mut cpu, _) = artifact.load(Pool::Cpu, 0, end)?;
+        let (mut device, _) = self.load_model(artifact, peer, self.pool, begin, end)?;
+        let (mut cpu, _) = self.load_model(artifact, peer, Pool::Cpu, 0, end)?;
         let gold: serde_json::Value = serde_json::from_str(GOLD)?;
         let g = &gold[t.case.name()];
         let prompt: Vec<i32> = serde_json::from_value(g["prompt_ids"].clone())?;
@@ -371,6 +371,7 @@ impl Node {
         };
         while e.positions < inputs.len() {
             self.contact(peer)?;
+            self.resolve(artifact, peer)?;
             let pos = e.positions;
             let n = if pos < prompt.len() {
                 (prompt.len() - pos).min(512)
@@ -442,6 +443,7 @@ impl Node {
         )?;
         let accepted = head.accepted(o, t.case)?;
         self.contact(peer)?;
+        self.resolve(artifact, peer)?;
         if accepted {
             self.qualified.lock().unwrap().insert(t.grant());
         }

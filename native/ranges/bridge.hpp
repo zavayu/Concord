@@ -24,7 +24,8 @@ enum Op : uint64_t {
     LoadCuda,
     Scores,
     Budget,
-    Usage
+    Usage,
+    LocalArtifact
 };
 #ifdef _WIN32
 #ifdef CONCORD_EXPORT

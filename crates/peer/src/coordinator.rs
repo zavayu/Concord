@@ -191,7 +191,9 @@ impl Peer {
         )?;
         let pool = self.node.pool;
         ensure(plan.stages[0].pool == pool, "wrong local pool")?;
-        let (mut w, bytes) = plan.artifact.load(pool, 0, 24)?;
+        let (mut w, bytes) = self
+            .node
+            .load_model(plan.artifact, self.id(), pool, 0, 24)?;
         let mut stats = Stats {
             end: 24,
             pool,
@@ -203,6 +205,7 @@ impl Peer {
         ensure(ids.len() + plan.limit <= 2048, "context")?;
         let (mut generated, mut first_us, mut token) = (0, 0, 0);
         while generated < plan.limit {
+            self.node.resolve(plan.artifact, self.id())?;
             let rows = if stats.positions < ids.len() {
                 &ids[stats.positions..ids.len().min(stats.positions + 512)]
             } else {

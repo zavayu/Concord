@@ -1,0 +1,406 @@
+//! Local, digest-pinned model registry. Paths never enter the peer wire schema.
+use super::*;
+use std::{
+    fs::{self, File},
+    path::{Path, PathBuf},
+};
+
+#[derive(Clone, Debug)]
+pub enum Sharing {
+    Shared,
+    LocalOnly,
+    Restricted(HashSet<String>),
+    Disabled,
+}
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModelInfo {
+    pub artifact: Artifact,
+    pub id: String,
+    pub bytes: u64,
+    pub pool: Pool,
+}
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Inventory {
+    pub revision: String,
+    pub models: Vec<ModelInfo>,
+}
+#[derive(Default, Debug)]
+pub struct Scan {
+    pub hashed: usize,
+    pub reused: usize,
+    pub rejected: usize,
+}
+#[derive(PartialEq, Eq, Clone)]
+struct Stamp {
+    identity: (u64, u64),
+    len: u64,
+    modified: std::time::SystemTime,
+    change: i128,
+}
+fn stamp(file: &File) -> Result<Stamp> {
+    let m = file.metadata()?;
+    ensure(m.is_file(), "regular file required")?;
+    #[cfg(windows)]
+    let (identity, change) = {
+        use std::os::windows::io::AsRawHandle;
+        use windows_sys::Win32::Storage::FileSystem::*;
+        let mut info = BY_HANDLE_FILE_INFORMATION::default();
+        let mut basic = FILE_BASIC_INFO::default();
+        // Both calls borrow the live file and write fixed-size local result structs.
+        unsafe {
+            if GetFileInformationByHandle(file.as_raw_handle(), &mut info) == 0
+                || GetFileInformationByHandleEx(
+                    file.as_raw_handle(),
+                    FileBasicInfo,
+                    (&mut basic as *mut FILE_BASIC_INFO).cast(),
+                    std::mem::size_of_val(&basic) as u32,
+                ) == 0
+            {
+                return Err(std::io::Error::last_os_error().into());
+            }
+        }
+        (
+            (
+                info.dwVolumeSerialNumber as u64,
+                (info.nFileIndexHigh as u64) << 32 | info.nFileIndexLow as u64,
+            ),
+            basic.ChangeTime as i128,
+        )
+    };
+    #[cfg(unix)]
+    let (identity, change) = {
+        use std::os::unix::fs::MetadataExt;
+        (
+            (m.dev(), m.ino()),
+            i128::from(m.ctime()) * 1_000_000_000 + i128::from(m.ctime_nsec()),
+        )
+    };
+    Ok(Stamp {
+        identity,
+        change,
+        len: m.len(),
+        modified: m.modified()?,
+    })
+}
+fn link(m: &fs::Metadata) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        m.file_attributes() & 0x400 != 0
+    }
+    #[cfg(not(windows))]
+    {
+        m.is_symlink()
+    }
+}
+fn open(root: &Path, path: &Path) -> Result<File> {
+    ensure(
+        !link(&fs::symlink_metadata(root)?) && root.canonicalize()? == root,
+        "changed root",
+    )?;
+    let m = fs::symlink_metadata(path)?;
+    ensure(
+        m.is_file() && !link(&m) && path.canonicalize()? == path && path.starts_with(root),
+        "external artifact",
+    )?;
+    let mut options = fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        options.share_mode(1);
+    }
+    Ok(options.open(path)?)
+}
+fn digest(fd: &mut File) -> Result<String> {
+    let mut h = Sha256::new();
+    std::io::copy(fd, &mut h)?;
+    Ok(format!("{:x}", h.finalize()))
+}
+
+#[derive(Clone)]
+pub(super) struct Entry {
+    root: PathBuf,
+    path: PathBuf,
+    stamp: Stamp,
+    artifact: Artifact,
+}
+impl Entry {
+    pub(super) fn load(&self, pool: Pool, begin: u8, end: u8) -> Result<(Session, u64)> {
+        let mut file = open(&self.root, &self.path)?;
+        ensure(
+            stamp(&file)? == self.stamp && digest(&mut file)? == self.artifact.digest(),
+            "artifact changed",
+        )?;
+        let result = self
+            .artifact
+            .spawn_stage(pool, begin, end, Some(&self.path))?;
+        ensure(
+            stamp(&file)? == self.stamp && self.current(),
+            "artifact replaced during load",
+        )?;
+        Ok(result)
+    }
+    fn current(&self) -> bool {
+        open(&self.root, &self.path)
+            .and_then(|f| stamp(&f))
+            .is_ok_and(|s| s == self.stamp)
+    }
+}
+#[derive(Default, Clone)]
+pub(super) struct Catalog {
+    roots: Vec<PathBuf>,
+    entries: Vec<Entry>,
+}
+impl Catalog {
+    fn scan(roots: &[PathBuf], models: &[Artifact], previous: &Self) -> Result<(Self, Scan)> {
+        ensure(!roots.is_empty(), "no model roots")?;
+        let mut next = Self::default();
+        let mut stats = Scan::default();
+        let index: serde_json::Value =
+            serde_json::from_str(include_str!("../../../fixtures/m0.json"))?;
+        for root in roots {
+            ensure(!link(&fs::symlink_metadata(root)?), "linked root")?;
+            let root = root.canonicalize()?;
+            next.roots.push(root.clone());
+            let mut dirs = vec![root.clone()];
+            while let Some(dir) = dirs.pop() {
+                ensure(
+                    dir.canonicalize()? == dir && dir.starts_with(&root),
+                    "changed directory",
+                )?;
+                for item in fs::read_dir(dir)? {
+                    let path = item?.path();
+                    let m = fs::symlink_metadata(&path)?;
+                    if link(&m) {
+                        stats.rejected += 1;
+                        continue;
+                    }
+                    if m.is_dir() {
+                        dirs.push(path);
+                        continue;
+                    }
+                    if !m.is_file()
+                        || !path
+                            .extension()
+                            .is_some_and(|v| v.eq_ignore_ascii_case("gguf"))
+                    {
+                        continue;
+                    }
+                    let Some(&candidate) = models
+                        .iter()
+                        .find(|a| index["models"][a.name()]["bytes"] == m.len())
+                    else {
+                        stats.rejected += 1;
+                        continue;
+                    };
+                    let mut fd = open(&root, &path)?;
+                    let before = stamp(&fd)?;
+                    if previous
+                        .entries
+                        .iter()
+                        .any(|e| e.path == path && e.stamp == before && e.artifact == candidate)
+                    {
+                        stats.reused += 1;
+                    } else {
+                        stats.hashed += 1;
+                        if digest(&mut fd)? != candidate.digest() || stamp(&fd)? != before {
+                            stats.rejected += 1;
+                            continue;
+                        }
+                    }
+                    next.entries.push(Entry {
+                        root: root.clone(),
+                        path,
+                        stamp: before,
+                        artifact: candidate,
+                    });
+                }
+            }
+        }
+        next.entries.sort_by(|a, b| a.path.cmp(&b.path));
+        Ok((next, stats))
+    }
+}
+impl Node {
+    pub(super) fn permits(&self, artifact: Artifact, caller: &str) -> bool {
+        let local = caller == self.id;
+        self.models.contains(&artifact)
+            && (local || self.shared)
+            && self
+                .rules
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|(a, _)| *a == artifact)
+                .all(|(_, rule)| match rule {
+                    Sharing::Shared => true,
+                    Sharing::LocalOnly => local,
+                    Sharing::Disabled => false,
+                    Sharing::Restricted(ids) => local || ids.contains(caller),
+                })
+    }
+    pub(super) fn resolve(&self, a: Artifact, caller: &str) -> Result<Option<Entry>> {
+        ensure(self.permits(a, caller), "sharing policy")?;
+        let registry = self.catalog.lock().unwrap();
+        match &*registry {
+            None => Ok(None),
+            Some(c) => Ok(Some(
+                c.entries
+                    .iter()
+                    .find(|e| e.artifact == a && e.current())
+                    .ok_or("model unavailable")?
+                    .clone(),
+            )),
+        }
+    }
+    pub(super) fn load_model(
+        &self,
+        artifact: Artifact,
+        caller: &str,
+        pool: Pool,
+        begin: u8,
+        end: u8,
+    ) -> Result<(Session, u64)> {
+        let result = match self.resolve(artifact, caller)? {
+            Some(entry) => entry.load(pool, begin, end)?,
+            None => {
+                let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("../../models")
+                    .canonicalize()?;
+                let path = root.join(format!("{}.gguf", artifact.name()));
+                let mut file = open(&root, &path)?;
+                let before = stamp(&file)?;
+                ensure(
+                    digest(&mut file)? == artifact.digest(),
+                    "local artifact changed",
+                )?;
+                let result = artifact.spawn_stage(pool, begin, end, None)?;
+                ensure(
+                    stamp(&file)? == before && stamp(&open(&root, &path)?)? == before,
+                    "artifact replaced during load",
+                )?;
+                result
+            }
+        };
+        self.resolve(artifact, caller)?;
+        Ok(result)
+    }
+    pub(super) fn inventory(&self, caller: &str) -> Result<Inventory> {
+        self.contact(caller)?;
+        let entries = self
+            .catalog
+            .lock()
+            .unwrap()
+            .as_ref()
+            .ok_or("registry not configured")?
+            .entries
+            .clone();
+        let mut models = Vec::new();
+        for e in entries {
+            if self.permits(e.artifact, caller)
+                && e.current()
+                && !models.iter().any(|m: &ModelInfo| m.artifact == e.artifact)
+            {
+                models.push(ModelInfo {
+                    artifact: e.artifact,
+                    id: format!("sha256:{}", e.artifact.digest()),
+                    bytes: e.stamp.len,
+                    pool: self.pool,
+                });
+            }
+        }
+        models.sort_by(|a, b| a.id.cmp(&b.id));
+        let revision = hash(&serde_json::to_vec(&(&self.id, &models))?);
+        Ok(Inventory { models, revision })
+    }
+}
+impl Peer {
+    pub fn set_rules(&self, rules: Vec<(Artifact, Sharing)>) -> Result<()> {
+        for (a, r) in &rules {
+            ensure(self.node.models.contains(a), "unknown model")?;
+            if let Sharing::Restricted(ids) = r {
+                for id in ids {
+                    self.node.contact(id)?;
+                }
+            }
+        }
+        *self.node.rules.lock().unwrap() = rules;
+        self.node.qualified.lock().unwrap().clear();
+        Ok(())
+    }
+    pub fn reconcile(&self, roots: &[PathBuf]) -> Result<Scan> {
+        self.node.refresh(Some(roots))
+    }
+    /// Reconcile once before returning, then poll until the watch or peer is dropped.
+    pub fn watch_models(&self, roots: &[PathBuf], interval: Duration) -> Result<ModelWatch> {
+        ensure(
+            interval >= Duration::from_millis(100),
+            "invalid scan interval",
+        )?;
+        self.reconcile(roots)?;
+        let weak = Arc::downgrade(&self.node);
+        let (stop, wait) = mpsc::channel();
+        let thread = thread::spawn(move || {
+            while let Err(mpsc::RecvTimeoutError::Timeout) = wait.recv_timeout(interval) {
+                let Some(node) = weak.upgrade() else { break };
+                if node.stop.load(Ordering::Acquire) {
+                    break;
+                }
+                let _ = node.refresh(None);
+            }
+        });
+        Ok(ModelWatch {
+            stop,
+            thread: Some(thread),
+        })
+    }
+    pub fn inventory(&self, id: &str, known: Option<&str>) -> Result<Option<Inventory>> {
+        let mut pipe = self.node.dial(id)?;
+        pipe.send(Msg::InventoryRequest {
+            known: known.map(String::from),
+        })?;
+        let Msg::InventoryResult(result) = pipe.recv()? else {
+            return Err("inventory reply".into());
+        };
+        self.node.contact(id)?;
+        if let Some(ref inv) = result {
+            ensure(
+                inv.revision == hash(&serde_json::to_vec(&(id, &inv.models))?)
+                    && inv
+                        .models
+                        .iter()
+                        .all(|m| m.id == format!("sha256:{}", m.artifact.digest())),
+                "inventory identity",
+            )?;
+        } else {
+            ensure(known.is_some(), "missing snapshot")?;
+        }
+        Ok(result)
+    }
+}
+
+pub struct ModelWatch {
+    stop: mpsc::Sender<()>,
+    thread: Option<thread::JoinHandle<()>>,
+}
+impl Drop for ModelWatch {
+    fn drop(&mut self) {
+        let _ = self.stop.send(());
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+    }
+}
+impl Node {
+    fn refresh(&self, roots: Option<&[PathBuf]>) -> Result<Scan> {
+        let _serial = self.scanning.lock().unwrap();
+        let previous = self.catalog.lock().unwrap().clone().unwrap_or_default();
+        let (catalog, stats) =
+            Catalog::scan(roots.unwrap_or(&previous.roots), &self.models, &previous)?;
+        *self.catalog.lock().unwrap() = Some(catalog);
+        Ok(stats)
+    }
+}

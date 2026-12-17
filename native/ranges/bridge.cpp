@@ -7,6 +7,7 @@ namespace {
 struct Session {
     explicit Session(const char *path) : root(path) {}
     std::string root;
+    std::string local_artifact;
     uint64_t generation = 0, sequence = 0, request = 0;
     std::unique_ptr<Stage> stage;
     Range span{};
@@ -41,12 +42,19 @@ struct Session {
             std::memcpy(data, src, f.bytes);
         };
         if (f.op != Tokenize && f.op != Chat && f.op != Piece && f.op != Forward &&
-            f.op != Transfer && f.op != Scores)
+            f.op != Transfer && f.op != Scores && f.op != LocalArtifact)
             shape(0, 0, 0);
         if (f.op != Load && f.op != LoadVulkan && f.op != LoadCuda && f.op != Inspect &&
             f.op != Budget)
             check(!f.first && !f.end && !f.aux, "reserved");
         switch (f.op) {
+        case LocalArtifact:
+            check(!stage && f.bytes && f.bytes <= 32768 && !std::memchr(data, 0, f.bytes),
+                  "local artifact");
+            shape(3, 1, f.bytes);
+            local_artifact.assign(static_cast<char *>(data), f.bytes);
+            f.type = f.rows = f.cols = f.bytes = 0;
+            break;
         case Hello:
             f.aux = capacity;
             break;
@@ -73,9 +81,11 @@ struct Session {
                       f.aux <= 3,
                   "plan");
             span = {int(f.first), int(f.end), f.aux == 3 ? capacity_geometry : fixture_geometry};
-            const std::string path = root + (f.aux == 3   ? "/models/qwen32.gguf"
-                                             : f.aux == 1 ? "/models/qwen.gguf"
-                                                          : "/models/tied.gguf");
+            const std::string path = !local_artifact.empty()
+                                         ? local_artifact
+                                         : root + (f.aux == 3   ? "/models/qwen32.gguf"
+                                                   : f.aux == 1 ? "/models/qwen.gguf"
+                                                                : "/models/tied.gguf");
             if (f.op == Inspect)
                 f.aux = bytes_of(inspect(path, span));
             else {
@@ -146,6 +156,7 @@ struct Session {
             stage->reset_sequence();
             break;
         case Unload:
+            local_artifact.clear();
             budget = 1024 * MiB;
             ++request;
             [[fallthrough]];

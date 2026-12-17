@@ -12,6 +12,10 @@ pub struct Envelope {
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub enum Msg {
+    InventoryRequest {
+        known: Option<String>,
+    },
+    InventoryResult(Option<Inventory>),
     Trial(Trial),
     CapacityHello,
     CapacityMismatch,

@@ -334,3 +334,4 @@ fn capacity_rows_are_bound_to_model() {
     data[n - 4..].copy_from_slice(&f32::NAN.to_le_bytes());
     assert!(raw(data).receive_rows(0, 1, Model::Qwen32).is_err());
 }
+mod registry;

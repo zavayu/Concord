@@ -4,6 +4,11 @@ const PROBE: usize = 65536;
 impl Node {
     pub fn handle(&self, mut ctl: Pipe) -> Result<()> {
         let Msg::Hello { plan } = (match ctl.recv()? {
+            Msg::InventoryRequest { known } => {
+                let snapshot = self.inventory(&ctl.peer)?;
+                let changed = known.as_ref() != Some(&snapshot.revision);
+                return ctl.send(Msg::InventoryResult(changed.then_some(snapshot)));
+            }
             Msg::Trial(trial) => {
                 let book = self.book.lock().unwrap();
                 ensure(
@@ -79,10 +84,6 @@ impl Node {
             plan.origin == ctl.peer && ctl.binding == plan.binding(),
             "plan identity",
         )?;
-        ensure(
-            self.models.contains(&plan.artifact) && (self.shared || ctl.peer == self.id),
-            "sharing policy",
-        )?;
         let index = plan
             .stages
             .iter()
@@ -93,6 +94,7 @@ impl Node {
         let prev = index.checked_sub(1).map(|i| &plan.stages[i].peer);
         let next = plan.stages.get(index + 1).map(|s| &s.peer);
         let authorized = || -> Result<()> {
+            self.resolve(plan.artifact, &plan.origin)?;
             ensure(!self.stop.load(Ordering::Acquire), "stopping")?;
             for id in [Some(&plan.origin), prev, next].into_iter().flatten() {
                 self.contact(id)?;
@@ -110,7 +112,8 @@ impl Node {
         ctl.send(Msg::Held)?;
         ensure(matches!(ctl.recv()?, Msg::Load), "expected load")?;
         authorized()?;
-        let (mut worker, bytes) = plan.artifact.load(self.pool, span.begin, span.end)?;
+        let (mut worker, bytes) =
+            self.load_model(plan.artifact, &plan.origin, self.pool, span.begin, span.end)?;
         let mut stats = Stats {
             begin: span.begin,
             end: span.end,

@@ -245,6 +245,7 @@ impl Session {
             3 | 12 | 13 => aux > 0 && aux <= self.budget,
             15 => aux == arg,
             16 => self.span.is_some() && [t, r, c, n, aux] == [4, 1, 3, 24, 0],
+            17 => [t, r, c, n, aux] == [0; 5],
             4 | 10 => aux == 0 && t == 1 && (1..=2048).contains(&r) && c == 1 && n == 4 * r,
             11 => aux <= 1 && t == 3 && r == 1 && c == n && n <= 512,
             14 => {
@@ -288,6 +289,17 @@ impl Session {
             return Err(bad("invalid values"));
         }
         Ok((aux, data))
+    }
+    /// Select a locally verified artifact. Never populate this from a peer message.
+    pub fn local_artifact(&mut self, path: &std::path::Path) -> io::Result<()> {
+        let name = path
+            .to_str()
+            .ok_or_else(|| bad("non UTF-8 artifact path"))?;
+        if !path.is_absolute() || name.len() > 32768 || name.contains('\0') || self.span.is_some() {
+            return Err(bad("invalid local artifact"));
+        }
+        self.command(17, [3, 1, name.len() as u64], name.as_bytes(), [0; 3])?;
+        Ok(())
     }
     pub fn inspect(&mut self, model: Model, first: u64, end: u64) -> io::Result<u64> {
         Ok(self.command(2, [0; 3], &[], [first, end, model as u64])?.0)

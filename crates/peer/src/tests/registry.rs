@@ -1,0 +1,92 @@
+use super::*;
+use std::{fs, path::PathBuf};
+
+struct Scratch(PathBuf);
+impl Scratch {
+    fn new(id: &str) -> Result<Self> {
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../target")
+            .join(format!("registry-{id}"));
+        fs::create_dir(&dir)?;
+        Ok(Self(dir))
+    }
+}
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+#[test]
+fn empty_registry_and_policy_fail_closed() -> Result<()> {
+    let (a, b) = peers()?;
+    let dir = Scratch::new(b.id())?;
+    fs::write(dir.0.join("bad.gguf"), b"GGUF")?;
+    fs::write(dir.0.join("unfinished.gguf.part"), b"GGUF")?;
+    let stats = b.reconcile(std::slice::from_ref(&dir.0))?;
+    assert_eq!((stats.hashed, stats.rejected), (0, 1));
+    let snap = a.inventory(b.id(), None)?.unwrap();
+    assert!(snap.models.is_empty());
+    assert!(a.inventory(b.id(), Some(&snap.revision))?.is_none());
+    assert!(hold(&a, &b, &a.plan(Artifact::Qwen, vec![b.span(0, 24)], 1)).is_err());
+    assert!(b.reconcile(&[]).is_err());
+    assert_eq!(a.inventory(b.id(), None)?.unwrap(), snap);
+    b.revoke(a.id());
+    assert!(a.inventory(b.id(), None).is_err());
+    Ok(())
+}
+#[test]
+#[ignore = "requires pinned model and rebuilt CPU worker"]
+fn discovered_alias_and_withdrawal() -> Result<()> {
+    let (a, b) = peers()?;
+    let c = Peer::start(vec![], false)?;
+    pair(&b, &c)?;
+    let dir = Scratch::new(b.id())?;
+    let path = dir.0.join("renamed.gguf");
+    let roots = std::slice::from_ref(&dir.0);
+    let _watch = b.watch_models(roots, Duration::from_secs(30))?;
+    fs::hard_link(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../models/qwen.gguf"),
+        &path,
+    )?;
+    assert_eq!(b.reconcile(roots)?.hashed, 1);
+    assert_eq!(b.reconcile(roots)?.reused, 1);
+    let q = Artifact::Qwen;
+    b.set_rules(vec![(
+        q,
+        Sharing::Restricted(HashSet::from([a.id().into()])),
+    )])?;
+    assert!(
+        b.set_rules(vec![(
+            q,
+            Sharing::Restricted(HashSet::from(["unknown".into()]))
+        )])
+        .is_err()
+    );
+    let visible = a.inventory(b.id(), None)?.unwrap();
+    assert_eq!(visible.models.len(), 1);
+    assert!(!serde_json::to_string(&visible)?.contains("renamed"));
+    assert!(c.inventory(b.id(), None)?.unwrap().models.is_empty());
+    assert!(hold(&c, &b, &c.plan(q, vec![b.span(0, 24)], 1)).is_err());
+    let report = a.generate(q, vec![b.span(0, 24)], "Hello", 1, |_, _| Ok(()))?;
+    assert_eq!(report.generated, 1);
+    let mut slot = hold(&a, &b, &a.plan(q, vec![b.span(0, 24)], 1))?;
+    b.set_rules(vec![(q, Sharing::LocalOnly), (q, Sharing::Shared)])?;
+    slot.send(Msg::Load)?;
+    assert!(slot.recv().is_err());
+    idle(&b);
+    assert!(
+        a.inventory(b.id(), Some(&visible.revision))?
+            .unwrap()
+            .models
+            .is_empty()
+    );
+    assert_eq!(b.inventory(b.id(), None)?.unwrap().models.len(), 1);
+    b.set_rules(vec![(q, Sharing::Disabled)])?;
+    assert!(b.inventory(b.id(), None)?.unwrap().models.is_empty());
+    b.set_rules(vec![])?;
+    fs::remove_file(&path)?;
+    fs::write(&path, b"changed")?;
+    assert!(a.inventory(b.id(), None)?.unwrap().models.is_empty());
+    assert_eq!(b.reconcile(roots)?.rejected, 1);
+    Ok(())
+}

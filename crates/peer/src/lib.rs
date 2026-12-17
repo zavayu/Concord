@@ -15,6 +15,8 @@ use std::{
     time::{Duration, Instant},
 };
 mod capacity;
+mod registry;
+pub use registry::{Inventory, ModelInfo, ModelWatch, Scan, Sharing};
 mod coordinator;
 pub use capacity::verified_capacity_model;
 mod qualification;
@@ -81,56 +83,23 @@ impl Artifact {
             .unwrap()
             .to_owned()
     }
-    fn load(self, pool: Pool, begin: u8, end: u8) -> Result<(Session, u64)> {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../models")
-            .join(format!("{}.gguf", self.name()));
-        ensure(
-            std::fs::symlink_metadata(&path)?.is_file(),
-            "invalid fixture path",
-        )?;
-        let mut options = std::fs::OpenOptions::new();
-        options.read(true);
-        #[cfg(windows)]
-        {
-            use std::os::windows::fs::OpenOptionsExt;
-            // The worker opens the same file for reading. Deny writes and deletion through load.
-            options.share_mode(1);
-        }
-        let mut fd = options.open(&path)?;
-        let before = fd.metadata()?;
-        let mut h = Sha256::new();
-        std::io::copy(&mut fd, &mut h)?;
-        ensure(
-            format!("{:x}", h.finalize()) == self.digest(),
-            "local artifact changed",
-        )?;
+    fn spawn_stage(
+        self,
+        pool: Pool,
+        begin: u8,
+        end: u8,
+        selected: Option<&std::path::Path>,
+    ) -> Result<(Session, u64)> {
         let mut worker = Session::worker_for(match pool {
             Pool::Cpu => Device::Cpu,
             Pool::Vulkan => Device::Vulkan,
             Pool::Cuda => Device::Cuda,
         })?;
         worker.timeout = WAIT;
-        let bytes = worker.load(self.model(), begin.into(), end.into())?;
-        let after = std::fs::symlink_metadata(path)?;
-        ensure(
-            after.is_file()
-                && before.len() == after.len()
-                && before.modified()? == after.modified()?,
-            "artifact changed during load",
-        )?;
-        #[cfg(target_os = "linux")]
-        {
-            use std::os::linux::fs::MetadataExt;
-            ensure(
-                before.st_dev() == after.st_dev()
-                    && before.st_ino() == after.st_ino()
-                    && before.st_ctime() == after.st_ctime()
-                    && before.st_ctime_nsec() == after.st_ctime_nsec(),
-                "replaced artifact",
-            )?;
+        if let Some(path) = selected {
+            worker.local_artifact(path)?;
         }
-        drop(fd);
+        let bytes = worker.load(self.model(), begin.into(), end.into())?;
         Ok((worker, bytes))
     }
 }
@@ -297,6 +266,9 @@ struct Node {
     book: Mutex<HashMap<String, Contact>>,
     models: Vec<Artifact>,
     shared: bool,
+    rules: Mutex<Vec<(Artifact, Sharing)>>,
+    catalog: Mutex<Option<registry::Catalog>>,
+    scanning: Mutex<()>,
     busy: AtomicBool,
     stop: AtomicBool,
     serial: AtomicU64,
@@ -385,6 +357,9 @@ impl Peer {
             models,
             shared,
             book: Mutex::default(),
+            rules: Mutex::default(),
+            catalog: Mutex::default(),
+            scanning: Mutex::default(),
             busy: false.into(),
             stop: false.into(),
             serial: 1.into(),
