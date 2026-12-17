@@ -306,6 +306,7 @@ struct Node {
     kill: AtomicBool,
 }
 struct Pending {
+    capacity: bool,
     binding: String,
     from: String,
     tx: mpsc::SyncSender<Pipe>,

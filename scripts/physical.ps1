@@ -72,7 +72,7 @@ if ($Capacity) {
     $null = $helper.Handle
     & "$PSScriptRoot/capacity-samples.ps1" -Owner $helper.Id -OutputFile "$dir/samples.csv"
     $helper.WaitForExit()
-    if ($helper.ExitCode) { throw 'Capacity trial stopped. Check the diagnostic report on the desktop.' }
+    if ($helper.ExitCode) { throw 'Capacity trial stopped. Check both consoles and the role reports in private/capacity.' }
     return
 } else {
     & target/release/examples/pair.exe $Role.ToLowerInvariant() $Endpoint.Trim()

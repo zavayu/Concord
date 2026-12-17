@@ -6,12 +6,12 @@ use serde_json::{Value, json};
 
 const REFERENCE: &str = include_str!("../../../fixtures/m4-capacity-reference.json");
 const GATES: &str = include_str!("../../../fixtures/m4-capacity-gates.json");
+const PIN: &str = include_str!("../../../fixtures/m4-capacity.json");
 const MODEL: Model = Model::Qwen32;
 const GEOMETRY: concord_runtime::Geometry = MODEL.geometry();
 
 pub fn verified_capacity_model() -> Result<std::fs::File> {
-    let pin: serde_json::Value =
-        serde_json::from_str(include_str!("../../../fixtures/m4-capacity.json"))?;
+    let pin: serde_json::Value = serde_json::from_str(PIN)?;
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../models/qwen32.gguf");
     let mut opts = std::fs::OpenOptions::new();
     opts.read(true);
@@ -41,7 +41,29 @@ fn ids(gold: &Value, key: &str, n: usize) -> Result<Vec<i32>> {
     Ok(v)
 }
 
+// Windows fresh checkouts can use CRLF while the originating worktree contains
+// mixed line endings. Preserve all other bytes, including numerical literals.
+fn manifest_binding(cut: u64, files: [&str; 3]) -> String {
+    let normalized = files.map(|s| s.replace("\r\n", "\n"));
+    hash(&serde_json::to_vec(&("capacity-v2", cut, normalized)).unwrap())
+}
+pub(super) fn binding(local: bool) -> String {
+    manifest_binding(if local { 27 } else { 22 }, [REFERENCE, GATES, PIN])
+}
 impl Peer {
+    fn capacity_preflight(&self, pin: &str, expected: &str) -> Result<()> {
+        let mut p = self.node.dial(pin)?;
+        p.binding = expected.into();
+        p.send(Msg::CapacityHello)?;
+        match p.recv() {
+            Ok(Msg::Ok) => Ok(()),
+            Ok(Msg::CapacityMismatch) => {
+                Err("32B manifests or test mode differ. Update both helpers.".into())
+            }
+            Ok(_) => Err("unexpected capacity preflight response".into()),
+            Err(e) => Err(format!("32B preflight failed. Check both helper revisions: {e}").into()),
+        }
+    }
     // Both processes must start the same fixed test locally. An incoming connection
     // cannot choose a model, allocate a worker, or supply a prompt.
     fn capacity_link(&self, pin: &str, head: bool, binding: String) -> Result<Pipe> {
@@ -49,6 +71,7 @@ impl Peer {
         if !head {
             let (tx, rx) = mpsc::sync_channel(1);
             *self.node.pending.lock().unwrap() = Some(Pending {
+                capacity: true,
                 from: pin.into(),
                 binding,
                 tx,
@@ -57,16 +80,19 @@ impl Peer {
         }
         let start = Instant::now();
         loop {
-            let attempt = (|| -> Result<Pipe> {
-                let mut p = self.node.dial(pin)?;
-                p.binding = binding.clone();
-                p.send(Msg::Link)?;
-                p.expect_ok()?;
-                Ok(p)
-            })();
-            match attempt {
-                Err(_) if start.elapsed() < timeout => thread::sleep(Duration::from_secs(1)),
-                result => return result,
+            let mut p = self.node.dial(pin)?;
+            p.binding = binding.clone();
+            p.send(Msg::CapacityLink)?;
+            match p.recv()? {
+                Msg::Ok => return Ok(p),
+                Msg::CapacityWaiting if start.elapsed() < timeout => {
+                    thread::sleep(Duration::from_secs(1))
+                }
+                Msg::CapacityWaiting => {
+                    return Err("capacity prefix did not finish loading in time".into());
+                }
+                Msg::CapacityMismatch => return Err("capacity plan mismatch".into()),
+                _ => return Err("unexpected capacity link response".into()),
             }
         }
     }
@@ -87,6 +113,9 @@ impl Peer {
             (false, false, Pool::Cuda) => (Device::Cuda, 0, cut, 7328),
             _ => return Err("wrong capacity role".into()),
         };
+        let binding = binding(local);
+        self.capacity_preflight(pin, &binding)?;
+        eprintln!("32B manifests match. Checking the local model and loading assigned layers.");
         let _guard = verified_capacity_model()?;
         let gold: Value = serde_json::from_str(REFERENCE)?;
         let calibration: Value = serde_json::from_str(GATES)?;
@@ -146,13 +175,7 @@ impl Peer {
                 "capacity prompt mismatch",
             )?;
         }
-        let binding = hash(
-            format!(
-                "capacity-v1/{cut}/{REFERENCE}/{GATES}/{}",
-                include_str!("../../../fixtures/m4-capacity.json")
-            )
-            .as_bytes(),
-        );
+        eprintln!("Assigned layers loaded. Waiting for the other worker.");
         let mut p = self.capacity_link(pin, head, binding)?;
         p.send(Msg::CapacityInfo {
             allocations,
@@ -278,5 +301,56 @@ impl Peer {
         p.expect_ok()?;
         worker.shutdown()?;
         Ok(result)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn manifest_line_endings_only() {
+        let lf = [REFERENCE, GATES, PIN].map(|s| s.replace("\r\n", "\n"));
+        let windows = lf.each_ref().map(|s| s.replace('\n', "\r\n"));
+        for mask in 0..8 {
+            let files = std::array::from_fn(|i| {
+                if mask & (1 << i) == 0 {
+                    lf[i].as_str()
+                } else {
+                    windows[i].as_str()
+                }
+            });
+            assert_eq!(binding(false), manifest_binding(22, files));
+        }
+        assert_ne!(binding(false), binding(true));
+        for i in 0..3 {
+            let mut files = [REFERENCE, GATES, PIN];
+            files[i] = "{}";
+            assert_ne!(binding(false), manifest_binding(22, files));
+        }
+    }
+
+    #[test]
+    fn paired_preflight_and_delayed_link() -> Result<()> {
+        let head = Peer::start_on(Pool::Vulkan, vec![], false)?;
+        let prefix = Peer::start(vec![], false)?;
+        head.enroll(prefix.contact(), prefix.id())?;
+        prefix.enroll(head.contact(), head.id())?;
+        let error = head
+            .capacity_preflight(prefix.id(), &binding(false))
+            .unwrap_err();
+        assert!(error.to_string().contains("manifests"));
+        head.capacity_preflight(prefix.id(), &binding(true))?;
+        prefix.capacity_preflight(head.id(), &binding(true))?;
+        let mut early = head.node.dial(prefix.id())?;
+        early.binding = binding(true);
+        early.send(Msg::CapacityLink)?;
+        assert!(matches!(early.recv()?, Msg::CapacityWaiting));
+        thread::scope(|scope| -> Result<()> {
+            let t = scope.spawn(|| prefix.capacity_link(head.id(), false, binding(true)));
+            let mut a = head.capacity_link(prefix.id(), true, binding(true))?;
+            let mut b = t.join().unwrap()?;
+            a.send(Msg::Ok)?;
+            b.expect_ok()
+        })
     }
 }

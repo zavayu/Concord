@@ -152,7 +152,7 @@ fn main() -> Result<()> {
         }
     };
     if capacity {
-        println!("Paired. Verifying the 32B artifact and loading assigned layers.");
+        println!("Paired. Checking 32B test compatibility.");
         let dir = std::path::Path::new("private/capacity");
         std::fs::create_dir_all(dir)?;
         let path = dir.join(format!(
@@ -160,7 +160,16 @@ fn main() -> Result<()> {
             args[0],
             if smoke { "loopback" } else { "physical" }
         ));
-        let result = peer.capacity_probe(&id, desktop)?;
+        let result = match peer.capacity_probe(&id, desktop) {
+            Ok(result) => result,
+            Err(err) => {
+                std::fs::write(
+                    &path,
+                    serde_json::to_vec_pretty(&json!({"loopback":smoke,"error":err.to_string()}))?,
+                )?;
+                return Err(err);
+            }
+        };
         let out = json!({"profile":profile,"loopback":smoke,"result":result});
         println!("{out}");
         std::fs::write(path, serde_json::to_vec_pretty(&out)?)?;

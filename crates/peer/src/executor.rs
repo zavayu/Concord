@@ -18,11 +18,38 @@ impl Node {
                 return ctl.send(Msg::Ok);
             }
             Msg::Qualify(test) => return self.run_check(ctl, test, false).map(|_| ()),
-            Msg::Link => {
+            Msg::CapacityHello => {
+                let peer = self.contact(&ctl.peer)?;
+                let compatible = self.models.is_empty()
+                    && ctl.binding == capacity::binding(peer.addr.ip().is_loopback());
+                return ctl.send(if compatible {
+                    Msg::Ok
+                } else {
+                    Msg::CapacityMismatch
+                });
+            }
+            kind @ (Msg::CapacityLink | Msg::Link) => {
+                let capacity_link = matches!(kind, Msg::CapacityLink);
                 let mut lock = self.pending.lock().unwrap();
+                if capacity_link {
+                    if !self.models.is_empty()
+                        || lock
+                            .as_ref()
+                            .is_some_and(|s| s.from != ctl.peer || s.binding != ctl.binding)
+                    {
+                        drop(lock);
+                        return ctl.send(Msg::CapacityMismatch);
+                    }
+                    if lock.is_none() {
+                        drop(lock);
+                        return ctl.send(Msg::CapacityWaiting);
+                    }
+                }
                 let slot = lock.as_ref().ok_or("unsolicited link")?;
                 ensure(
-                    slot.binding == ctl.binding && slot.from == ctl.peer,
+                    slot.capacity == capacity_link
+                        && slot.binding == ctl.binding
+                        && slot.from == ctl.peer,
                     "wrong neighbor",
                 )?;
                 let slot = lock.take().unwrap();
@@ -95,6 +122,7 @@ impl Node {
         let (tx, rx) = mpsc::sync_channel(1);
         if let Some(from) = prev {
             *self.pending.lock().unwrap() = Some(Pending {
+                capacity: false,
                 from: from.clone(),
                 binding: ctl.binding.clone(),
                 tx,

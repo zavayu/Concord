@@ -13,6 +13,10 @@ pub struct Envelope {
 #[serde(deny_unknown_fields)]
 pub enum Msg {
     Trial(Trial),
+    CapacityHello,
+    CapacityMismatch,
+    CapacityLink,
+    CapacityWaiting,
     CapacityInfo {
         allocations: [u64; 3],
         load_us: u64,

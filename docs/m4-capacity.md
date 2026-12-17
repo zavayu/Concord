@@ -35,6 +35,12 @@ The native reference generates about 46 MB of logits and residuals in `private/c
 
 For the physical test run `powershell -NoProfile -File scripts/physical.ps1 -Role desktop -Capacity` on the desktop and `powershell -NoProfile -File scripts/physical.ps1 -Capacity` on the laptop. Follow the [pairing instructions](m4-physical.md). In capacity mode the desktop waits up to two hours for the initial connection. Both machines launch their own workers. The Windows launcher assumes this testbed's 16 GiB desktop and checks available NVIDIA memory on the laptop. Review `private/capacity/*-physical.json` and the timestamped `samples.csv` on both hosts. A missing result, numerical rejection or unverified residency leaves physical capacity open.
 
+## Troubleshooting the data link
+
+Update both checkouts before retrying. The first physical attempt held the Vulkan allocation for about five minutes without starting a forward pass. The v1 handshake hashed raw JSON bytes. Desktop files had mixed line endings, yielding a different digest from either a uniform LF or CRLF checkout. The v2 handshake normalizes CRLF to LF and checks the three manifests and cut over pinned TLS before loading. A different numerical literal, artifact pin or reference digest still fails. Only an explicit waiting response retries the data link.
+
+On each console look for the manifest confirmation followed by the layer-load confirmation. The role-specific JSON file records probe failures as well as completed comparisons. If a peer exits unexpectedly, check both consoles and keep the existing local model. An EOF message on its own does not identify the original failure.
+
 ## Numerical checks
 
 The original small-model limits are untouched. The [32B limits](../fixtures/m4-capacity-gates.json) were frozen using two unsplit llama.cpp graphs with 37 and 32 transformer blocks plus projection on Vulkan. The bounds use twice the observed deviations rounded outwards, including top-five overlap deficits. The experiment compares every row and full logits on 41 calls, using a 39-token prompt, 32 targets and nine held-out labels. Only passing sessions reset KV and attempt up to 32 free tokens.
