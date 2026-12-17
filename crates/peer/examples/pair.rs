@@ -359,7 +359,7 @@ fn registry_check(peer: Peer, contact: Contact, desktop: bool, lan: bool) -> Res
             let _ = tx.send(());
         });
         let _ = rx.recv_timeout(Duration::from_secs(120));
-        peer.revoke(&id);
+        peer.revoke(&id)?;
         return Ok(());
     }
     if let Some(discovery) = discovery {
@@ -404,7 +404,7 @@ fn registry_check(peer: Peer, contact: Contact, desktop: bool, lan: bool) -> Res
     if report.generated != 1 {
         return Err("unexpected token count".into());
     }
-    peer.revoke(&id);
+    peer.revoke(&id)?;
     println!("Passed filtered inventory, unchanged revision and queued remote CPU execution.");
     Ok(())
 }

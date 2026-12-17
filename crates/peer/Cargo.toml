@@ -16,9 +16,13 @@ bytemuck = "1"
 rcgen = {version="0.14",default-features=false,features=["ring","crypto"]}
 rustls = {version="0.23",default-features=false,features=["ring","std"]}
 mdns-sd = { version = "0.23", default-features = false }
+tempfile = "3"
 
 [dev-dependencies]
 concord-runtime = { path="../runtime", features=["fault-tests"] }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem", "Win32_System_SystemInformation", "Win32_System_Power"] }
+windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem", "Win32_System_SystemInformation", "Win32_System_Power","Win32_Security_Cryptography"] }
+
+[target.'cfg(unix)'.dependencies]
+libc="0.2"

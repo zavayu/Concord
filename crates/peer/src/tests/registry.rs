@@ -30,7 +30,7 @@ fn empty_registry_and_policy_fail_closed() -> Result<()> {
     assert!(hold(&a, &b, &a.plan(Artifact::Qwen, vec![b.span(0, 24)], 1)).is_err());
     assert!(b.reconcile(&[]).is_err());
     assert_eq!(a.inventory(b.id(), None)?.unwrap(), snap);
-    b.revoke(a.id());
+    b.revoke(a.id())?;
     assert!(a.inventory(b.id(), None).is_err());
     Ok(())
 }

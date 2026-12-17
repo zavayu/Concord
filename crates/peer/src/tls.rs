@@ -7,7 +7,7 @@ use rustls::{
 
 pub struct Identity {
     pub cert: CertificateDer<'static>,
-    key: PrivatePkcs8KeyDer<'static>,
+    pub(super) key: PrivatePkcs8KeyDer<'static>,
 }
 impl Identity {
     pub fn new() -> Result<Self> {

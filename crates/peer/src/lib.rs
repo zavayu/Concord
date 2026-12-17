@@ -29,6 +29,7 @@ mod discovery;
 pub use discovery::{Candidate, Discovery};
 mod executor;
 mod host;
+mod state;
 mod tls;
 mod wire;
 use concord_runtime::Device;
@@ -270,6 +271,8 @@ struct Node {
     qualified: Mutex<HashSet<String>>,
     pool: Pool,
     tls: tls::Identity,
+    store: Mutex<Option<state::Store>>,
+    epoch: u64,
     id: String,
     book: Mutex<HashMap<String, Contact>>,
     models: Vec<Artifact>,
@@ -349,13 +352,31 @@ impl Peer {
         addr: SocketAddr,
         setup: impl FnOnce(&TcpListener, Contact) -> Result<()>,
     ) -> Result<Self> {
+        Self::bind_state(
+            pool,
+            models,
+            shared,
+            addr,
+            state::Startup::ephemeral()?,
+            setup,
+        )
+    }
+    fn bind_state(
+        pool: Pool,
+        models: Vec<Artifact>,
+        shared: bool,
+        addr: SocketAddr,
+        startup: state::Startup,
+        setup: impl FnOnce(&TcpListener, Contact) -> Result<()>,
+    ) -> Result<Self> {
         ensure(
             private_endpoint(addr),
             "explicit private bind address required",
         )?;
         let listener = TcpListener::bind(addr)?;
         let addr = listener.local_addr()?;
-        let tls = tls::Identity::new()?;
+        let tls = startup.identity;
+        let base = startup.epoch << 32;
         let id = hash(&tls.cert);
         setup(
             &listener,
@@ -372,17 +393,19 @@ impl Peer {
             id,
             models,
             shared,
-            book: Mutex::default(),
-            rules: Mutex::default(),
+            book: Mutex::new(startup.contacts),
+            epoch: startup.epoch,
+            store: Mutex::new(startup.store),
+            rules: Mutex::new(startup.rules),
             catalog: Mutex::default(),
             scanning: Mutex::default(),
             limits: Mutex::default(),
             lease: Mutex::default(),
-            generation: 1.into(),
+            generation: (base + 1).into(),
             queue: Mutex::default(),
             busy: false.into(),
             stop: false.into(),
-            serial: 1.into(),
+            serial: (base + 1).into(),
             last: Mutex::default(),
             pending: Mutex::default(),
             #[cfg(test)]
@@ -417,6 +440,9 @@ impl Peer {
         me.enroll(me.contact(), me.id())?;
         Ok(me)
     }
+    pub fn incarnation(&self) -> u64 {
+        self.node.epoch
+    }
     pub fn id(&self) -> &str {
         &self.node.id
     }
@@ -431,17 +457,22 @@ impl Peer {
             private_endpoint(peer.addr) && peer.fingerprint() == confirmed,
             "fingerprint mismatch",
         )?;
-        self.node
-            .book
-            .lock()
-            .unwrap()
-            .insert(confirmed.into(), peer);
+        let mut book = self.node.book.lock().unwrap();
+        if confirmed != self.id() {
+            self.node.save_contact(confirmed, Some(&peer))?;
+        }
+        book.insert(confirmed.into(), peer);
         Ok(())
     }
-    pub fn revoke(&self, id: &str) {
-        self.node.book.lock().unwrap().remove(id);
+    pub fn revoke(&self, id: &str) -> Result<()> {
+        ensure(id != self.id(), "cannot revoke self")?;
+        let mut book = self.node.book.lock().unwrap();
+        book.remove(id);
+        let result = self.node.save_contact(id, None);
+        drop(book);
         self.node.qualified.lock().unwrap().clear();
         self.node.trials.lock().unwrap().remove(id);
+        result
     }
     pub fn send_trial(&self, id: &str, trial: Trial) -> Result<()> {
         let mut p = self.node.dial(id)?;

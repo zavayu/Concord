@@ -193,7 +193,7 @@ fn revocation_interrupts_a_silent_owner_connection() -> Result<()> {
     let (a, b) = peers()?;
     let p = a.plan(Artifact::Qwen, vec![b.span(0, 24)], 1);
     let mut ctl = hold(&a, &b, &p)?;
-    b.revoke(a.id());
+    b.revoke(a.id())?;
     idle(&b);
     assert!(ctl.recv().is_err());
     Ok(())

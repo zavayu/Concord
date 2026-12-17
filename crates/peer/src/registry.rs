@@ -5,7 +5,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum Sharing {
     Shared,
     LocalOnly,
@@ -327,7 +327,10 @@ impl Peer {
                 }
             }
         }
-        *self.node.rules.lock().unwrap() = rules;
+        let mut active = self.node.rules.lock().unwrap();
+        self.node.save_rules(&rules)?;
+        *active = rules;
+        drop(active);
         self.node.qualified.lock().unwrap().clear();
         Ok(())
     }

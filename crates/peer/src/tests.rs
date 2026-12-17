@@ -67,7 +67,7 @@ fn explicit_private_routes_and_pins() -> Result<()> {
     }
     pair(&a, &b)?;
     a.profile(b.id())?;
-    b.revoke(a.id());
+    b.revoke(a.id())?;
     assert!(a.profile(b.id()).is_err());
     Ok(())
 }
@@ -126,12 +126,12 @@ fn enrollment_revocation_and_neighbors() -> Result<()> {
     assert!(hold(&a, &b, &p).is_err());
     pair(&b, &c)?;
     let mut ctl = hold(&a, &b, &p)?;
-    b.revoke(c.id());
+    b.revoke(c.id())?;
     ctl.send(Msg::Load)?;
     assert!(ctl.recv().is_err());
     idle(&b);
     a.profile(b.id())?;
-    b.revoke(a.id());
+    b.revoke(a.id())?;
     assert!(a.profile(b.id()).is_err());
     Ok(())
 }

@@ -68,7 +68,7 @@ fn main() -> Result<()> {
                     json!({"event":"enrolled"})
                 }
                 Command::Revoke { pin } => {
-                    peer.revoke(&pin);
+                    peer.revoke(&pin)?;
                     json!({"event":"revoked"})
                 }
                 Command::Profile { pin } => {
