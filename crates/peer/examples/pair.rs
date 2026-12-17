@@ -9,7 +9,12 @@ use std::{
     time::{Duration, Instant},
 };
 
-fn exchange(mut socket: TcpStream, own: Contact, desktop: bool, hybrid: bool) -> Result<Contact> {
+fn exchange(
+    mut socket: TcpStream,
+    own: Contact,
+    desktop: bool,
+    magic: &[u8; 4],
+) -> Result<Contact> {
     let remote = socket.peer_addr()?;
     if !private_endpoint(remote) {
         return Err("private network required".into());
@@ -17,7 +22,6 @@ fn exchange(mut socket: TcpStream, own: Contact, desktop: bool, hybrid: bool) ->
     socket.set_read_timeout(Some(Duration::from_secs(10)))?;
     socket.set_write_timeout(Some(Duration::from_secs(10)))?;
     let (addr, der) = own.export();
-    let magic = if hybrid { b"CM4H" } else { b"CM4A" };
     socket.write_all(magic)?;
     socket.write_all(&addr.port().to_be_bytes())?;
     socket.write_all(&(der.len() as u16).to_be_bytes())?;
@@ -41,15 +45,16 @@ fn exchange(mut socket: TcpStream, own: Contact, desktop: bool, hybrid: bool) ->
     }
     let code = format!("{:x}", Sha256::digest(pins.concat()));
     println!(
-        "Pairing code  {} {} {} {}",
-        &code[..8],
-        &code[8..16],
-        &code[16..24],
-        &code[24..32]
+        "Pairing code  {}",
+        code.as_bytes()
+            .as_chunks::<8>()
+            .0
+            .iter()
+            .map(|part| std::str::from_utf8(part).unwrap())
+            .collect::<Vec<_>>()
+            .join(" ")
     );
-    println!(
-        "Compare all four groups on both screens. Only if identical, type PAIR on both computers."
-    );
+    println!("Compare ALL groups on both screens. Only if identical, type PAIR on both computers.");
     let mut line = String::new();
     std::io::stdin().read_line(&mut line)?;
     if line.trim() != "PAIR" {
@@ -71,7 +76,15 @@ fn main() -> Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     let hybrid = args.len() == 3 && args[2] == "hybrid";
     let capacity = hybrid || (args.len() == 3 && args[2] == "capacity");
-    if args.len() != 2 && !capacity {
+    let registry = args.len() == 3 && matches!(args[2].as_str(), "registry" | "lan");
+    let magic = if registry {
+        if args[2] == "lan" { b"CM5L" } else { b"CM5R" }
+    } else if hybrid {
+        b"CM4H"
+    } else {
+        b"CM4A"
+    };
+    if args.len() != 2 && !capacity && !registry {
         return Err("expected role and private desktop endpoint".into());
     }
     let desktop = match args[0].as_str() {
@@ -84,7 +97,9 @@ fn main() -> Result<()> {
         return Err("private address required".into());
     }
     let smoke = endpoint.ip().is_loopback();
-    let pools = if hybrid || (capacity && smoke) {
+    let pools = if registry {
+        [Pool::Cpu; 2]
+    } else if hybrid || (capacity && smoke) {
         [Pool::Vulkan, Pool::Cpu]
     } else if smoke {
         [Pool::Vulkan; 2]
@@ -106,7 +121,7 @@ fn main() -> Result<()> {
     let mut partner = None;
     let peer = Peer::bind_with_setup(
         pools[usize::from(!desktop)],
-        if capacity {
+        if capacity || (registry && !desktop) {
             vec![]
         } else {
             vec![Artifact::Qwen, Artifact::Tied]
@@ -120,7 +135,13 @@ fn main() -> Result<()> {
                     println!("Desktop endpoint  {}", listener.local_addr()?);
                     listener.set_nonblocking(true)?;
                     let start = Instant::now();
-                    let wait_seconds = if capacity { 7200 } else { 1800 };
+                    let wait_seconds = if registry {
+                        120
+                    } else if capacity {
+                        7200
+                    } else {
+                        1800
+                    };
                     let s = loop {
                         match listener.accept() {
                             Ok((s, _)) => break s,
@@ -138,12 +159,15 @@ fn main() -> Result<()> {
                     s
                 }
             };
-            partner = Some(exchange(connection, own, desktop, hybrid)?);
+            partner = Some(exchange(connection, own, desktop, magic)?);
             Ok(())
         },
     )?;
     let contact = partner.ok_or("missing partner")?;
     let id = contact.fingerprint();
+    if registry {
+        return registry_check(peer, contact, desktop, args[2] == "lan");
+    }
     peer.enroll(contact, &id)?;
     let start = Instant::now();
     let profile = loop {
@@ -306,5 +330,81 @@ fn main() -> Result<()> {
         return Err("missing accepted order or output mismatch".into());
     }
     println!("Both orders matched across coordinators.");
+    Ok(())
+}
+
+// The laptop deliberately has no models. The owner verifies its configured
+// directory, hides the tied fixture and serves one fixed CPU request.
+fn registry_check(peer: Peer, contact: Contact, desktop: bool, lan: bool) -> Result<()> {
+    use concord_peer::{Candidate, QueueOptions, Sharing};
+    let endpoint = contact.export().0;
+    let id = contact.fingerprint();
+    let discovery = if lan { Some(peer.discover()?) } else { None };
+    if desktop {
+        peer.set_rules(vec![(Artifact::Tied, Sharing::LocalOnly)])?;
+        peer.reconcile(&["models".into()])?;
+        let models = peer
+            .inventory(peer.id(), None)?
+            .ok_or("missing local inventory")?;
+        if models.models.len() != 2 {
+            return Err("Expected both pinned small GGUFs on the desktop".into());
+        }
+    }
+    peer.enroll(contact, &id)?;
+    if desktop {
+        println!("Ready. Press Enter after the laptop finishes to close the test.");
+        let (tx, rx) = std::sync::mpsc::channel();
+        thread::spawn(move || {
+            let _ = std::io::stdin().read_line(&mut String::new());
+            let _ = tx.send(());
+        });
+        let _ = rx.recv_timeout(Duration::from_secs(120));
+        peer.revoke(&id);
+        return Ok(());
+    }
+    if let Some(discovery) = discovery {
+        let end = Instant::now() + Duration::from_secs(20);
+        loop {
+            match discovery.next_candidate(end.saturating_duration_since(Instant::now()))? {
+                Some(Candidate::Found(_, addresses)) if addresses.contains(&endpoint) => break,
+                None => return Err("Desktop advertisement not observed on this interface".into()),
+                _ => continue,
+            }
+        }
+        println!("LAN candidate matched the paired endpoint.");
+    }
+    let end = Instant::now() + Duration::from_secs(45);
+    let inv = loop {
+        match peer.inventory(&id, None) {
+            Ok(Some(v)) => break v,
+            Err(_) if Instant::now() < end => thread::sleep(Duration::from_millis(300)),
+            _ => return Err("No authenticated inventory".into()),
+        }
+    };
+    if inv.models.len() != 1
+        || inv.models[0].artifact != Artifact::Qwen
+        || peer.inventory(&id, Some(&inv.revision))?.is_some()
+    {
+        return Err("unexpected inventory".into());
+    }
+    let span = Span {
+        peer: id.clone(),
+        begin: 0,
+        end: 24,
+        pool: Pool::Cpu,
+    };
+    let report = peer.generate_queued(
+        Artifact::Qwen,
+        vec![span],
+        "Hello",
+        1,
+        &QueueOptions::until(Instant::now() + Duration::from_secs(15)),
+        |_, _| Ok(()),
+    )?;
+    if report.generated != 1 {
+        return Err("unexpected token count".into());
+    }
+    peer.revoke(&id);
+    println!("Passed filtered inventory, unchanged revision and queued remote CPU execution.");
     Ok(())
 }

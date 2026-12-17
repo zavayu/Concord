@@ -106,6 +106,7 @@ impl Artifact {
         if let Some(path) = selected {
             worker.local_artifact(path)?;
         }
+        worker.set_budget(admission::stage_budget(self, begin, end)?)?;
         let bytes = worker.load(self.model(), begin.into(), end.into())?;
         Ok((worker, bytes))
     }

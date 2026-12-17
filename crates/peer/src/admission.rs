@@ -59,23 +59,26 @@ pub struct Demand {
     pub host: u64,
     pub device: u64,
 }
+pub(super) fn stage_budget(model: Artifact, begin: u8, end: u8) -> Result<u64> {
+    ensure(begin < end && end <= 24, "invalid range")?;
+    let index: serde_json::Value =
+        serde_json::from_str(include_str!("../../../fixtures/m5-memory.json"))?;
+    let m = &index[model.name()];
+    ensure(m["sha256"] == model.digest(), "unknown memory profile")?;
+    // Single-block estimates include the input and output tensors at their owners.
+    // Whole-model tied storage is counted only once.
+    let weights = if begin == 0 && end == 24 {
+        m["whole"].as_u64().ok_or("profile")?
+    } else {
+        (begin..end)
+            .map(|i| m["individual"][i as usize].as_u64().unwrap())
+            .sum()
+    };
+    Ok(weights + (96 + u64::from(end - begin)) * MIB)
+}
 impl Span {
     pub fn demand(&self, model: Artifact) -> Result<Demand> {
-        ensure(self.begin < self.end && self.end <= 24, "invalid range")?;
-        let index: serde_json::Value =
-            serde_json::from_str(include_str!("../../../fixtures/m5-memory.json"))?;
-        let m = &index[model.name()];
-        ensure(m["sha256"] == model.digest(), "unknown memory profile")?;
-        // Single-block estimates include the input and output tensors at their owners.
-        // Whole-model tied storage is counted only once.
-        let weights = if self.begin == 0 && self.end == 24 {
-            m["whole"].as_u64().ok_or("profile")?
-        } else {
-            (self.begin..self.end)
-                .map(|i| m["individual"][i as usize].as_u64().unwrap())
-                .sum()
-        };
-        let stage = weights + (96 + u64::from(self.end - self.begin)) * MIB;
+        let stage = stage_budget(model, self.begin, self.end)?;
         let staging = 32 * MIB;
         Ok(if self.pool.cpu() {
             Demand {

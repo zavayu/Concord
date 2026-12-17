@@ -116,7 +116,7 @@ impl Peer {
                 }
             }
             retry += 1;
-            let jitter = (key.wrapping_add(retry) * 7) % 13;
+            let jitter = key.wrapping_add(retry).wrapping_mul(7) % 13;
             let delay = Duration::from_millis(10 + jitter);
             thread::sleep(delay.min(options.deadline.saturating_duration_since(Instant::now())));
         }

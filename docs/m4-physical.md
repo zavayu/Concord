@@ -35,7 +35,7 @@ git merge --ff-only origin/codex/m4-physical
 
 1. On the desktop run `powershell -NoProfile -File scripts/physical.ps1 -Role desktop`. With multiple routes, add `-Endpoint` followed by the private IPv4 address and port separated by a colon.
 2. On the laptop run `powershell -NoProfile -File scripts/physical.ps1`. Enter the desktop endpoint when prompted. The laptop uses the same listening port on its outbound interface.
-3. Compare all four groups of the pairing code across screens. If they match, type `PAIR` on each. Otherwise close both programs. Each launch generates fresh identities. The desktop waits up to 30 minutes for the first connection.
+3. Compare all eight groups of the pairing code across screens. If they match, type `PAIR` on each. Otherwise close both programs. Each launch generates fresh identities. The desktop waits up to 30 minutes for the first connection.
 4. Leave both windows open until both report success or an error. The desktop prints the diagnostics. The laptop waits during this step, then coordinates its own generation runs. A failed connection may require a narrowly scoped inbound TCP rule for the partner on each machine. The launcher leaves network profiles and firewall settings untouched.
 
 The laptop launcher finds the toolkit through `CMAKE_CUDA_COMPILER` in `target/m4-cuda/CMakeCache.txt`. The original laptop checkpoint used `private/m4/cuda`, while the setup script defaults to `private/toolchains/cuda-12.9.1`. Keep the toolkit where the build expects it, or reconfigure the CUDA build if it moved. Use `-BuildOnly` to verify setup without starting pairing.

@@ -2,7 +2,7 @@
 
 Concord is a distributed inference engine for running a chosen language model across trusted computers. The client connects to its own machine. Concord decides whether to use local hardware, another computer, or a layer split across several peers.
 
-**Status · M4 in progress.** Concord runs Qwen CPU, desktop Vulkan and laptop CUDA stages. Laptop AC and battery checks passed. Independent workers exchange activations over authenticated connections. Small-model Vulkan/CUDA decoding passed in both orders at qualified cuts. The 32B model passed on the physical pair with both CPUs and desktop Vulkan. The tested 32B CUDA placements failed numerical checks. Combined capacity, automatic placement and the public API and CLI remain open.
+**Status · M5 desktop checkpoint, M4 capacity open.** Concord runs Qwen CPU, desktop Vulkan and laptop CUDA stages. Laptop AC and battery checks passed. Independent workers exchange activations over authenticated connections. Small-model Vulkan/CUDA decoding passed in both orders at qualified cuts. The 32B model passed on the physical pair with both CPUs and desktop Vulkan. The tested 32B CUDA placements failed numerical checks. Combined capacity, automatic placement and the public API and CLI remain open.
 
 ## Start here
 
@@ -17,6 +17,7 @@ Concord is a distributed inference engine for running a chosen language model ac
 | [M4 32B capacity trial](docs/m4-capacity.md) | Rebuild workers and run the pinned large-model controls |
 | [M4 kernel and layer diagnostics](docs/m4-drift.md) | Reproduce the offline 32B CPU and GPU comparisons |
 | [M4 two-machine test](docs/m4-physical.md) | Pair the desktop and laptop and test both GPU orders |
+| [M5 registry and admission](docs/m5.md) | Exercise filtered inventory, LAN discovery, leases and the FIFO queue |
 | [Backend decision](docs/m0-backend.md) | Review dependency pins, operator scope and selective-loading patch points |
 | [Engineering specification](docs/specification.md) | Understand scope, invariants, placement, resource policy and interfaces |
 | [Runtime and peer contracts](docs/contracts.md) | Implement interoperable workers, leases, tensor transport and recovery |
@@ -25,7 +26,7 @@ Concord is a distributed inference engine for running a chosen language model ac
 
 The specification governs product behavior. The contracts refine it. The plan tracks delivery. Change these together when a decision changes. Historical documents describe only their tagged revision.
 
-**Next engineering task** — Begin M5 with model inventory and sharing policy, then resource reservations and queued execution. The [kernel investigation](docs/m4-drift.md) is closed. M4 still needs a qualifying two-GPU 32B route and a larger model that fits only when at least two peers contribute memory.
+**Next engineering task** — Validate [M5](docs/m5.md) across two machines on a trusted LAN and a private overlay. Both paths passed on loopback. The [kernel investigation](docs/m4-drift.md) is closed. M4 still needs a qualifying two-GPU 32B route and a larger model that fits only when at least two peers contribute memory.
 
 ## Contributing
 
