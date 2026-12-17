@@ -14,7 +14,9 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
+mod capacity;
 mod coordinator;
+pub use capacity::verified_capacity_model;
 mod qualification;
 pub use qualification::{Case, Qualification};
 mod executor;

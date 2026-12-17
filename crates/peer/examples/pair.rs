@@ -68,7 +68,8 @@ fn wait(peer: &Peer, id: &str, seconds: u64) -> Result<Trial> {
 }
 fn main() -> Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
-    if args.len() != 2 {
+    let capacity = args.len() == 3 && args[2] == "capacity";
+    if args.len() != 2 && !capacity {
         return Err("expected role and private desktop endpoint".into());
     }
     let desktop = match args[0].as_str() {
@@ -81,7 +82,9 @@ fn main() -> Result<()> {
         return Err("private address required".into());
     }
     let smoke = endpoint.ip().is_loopback();
-    let pools = if smoke {
+    let pools = if capacity && smoke {
+        [Pool::Vulkan, Pool::Cpu]
+    } else if smoke {
         [Pool::Vulkan; 2]
     } else {
         [Pool::Vulkan, Pool::Cuda]
@@ -101,7 +104,11 @@ fn main() -> Result<()> {
     let mut partner = None;
     let peer = Peer::bind_with_setup(
         pools[usize::from(!desktop)],
-        vec![Artifact::Qwen, Artifact::Tied],
+        if capacity {
+            vec![]
+        } else {
+            vec![Artifact::Qwen, Artifact::Tied]
+        },
         true,
         bind,
         |listener, own| {
@@ -111,12 +118,13 @@ fn main() -> Result<()> {
                     println!("Desktop endpoint  {}", listener.local_addr()?);
                     listener.set_nonblocking(true)?;
                     let start = Instant::now();
+                    let wait_seconds = if capacity { 7200 } else { 1800 };
                     let s = loop {
                         match listener.accept() {
                             Ok((s, _)) => break s,
                             Err(e)
                                 if e.kind() == std::io::ErrorKind::WouldBlock
-                                    && start.elapsed().as_secs() < 1800 =>
+                                    && start.elapsed().as_secs() < wait_seconds =>
                             {
                                 thread::sleep(Duration::from_millis(200))
                             }
@@ -143,6 +151,24 @@ fn main() -> Result<()> {
             Err(e) => return Err(e),
         }
     };
+    if capacity {
+        println!("Paired. Verifying the 32B artifact and loading assigned layers.");
+        let dir = std::path::Path::new("private/capacity");
+        std::fs::create_dir_all(dir)?;
+        let path = dir.join(format!(
+            "{}-{}.json",
+            args[0],
+            if smoke { "loopback" } else { "physical" }
+        ));
+        let result = peer.capacity_probe(&id, desktop)?;
+        let out = json!({"profile":profile,"loopback":smoke,"result":result});
+        println!("{out}");
+        std::fs::write(path, serde_json::to_vec_pretty(&out)?)?;
+        if result["accepted"] != true {
+            return Err("32B numerical gate failed".into());
+        }
+        return Ok(());
+    }
     std::fs::create_dir_all("private/cross")?;
     let mut file = std::fs::File::create(format!(
         "private/cross/{}-{}.jsonl",

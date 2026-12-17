@@ -1,0 +1,39 @@
+{
+  "loopback": true,
+  "profile": {
+    "median_ping_us": 23,
+    "upload_65536_us": 133
+  },
+  "result": {
+    "accepted": false,
+    "allocations": [
+      11470434304,
+      310378496,
+      226504804
+    ],
+    "cut": 27,
+    "estimate": 12317683712,
+    "load_us": 4618568,
+    "metrics": {
+      "boundary": 96.341796875,
+      "calls": 41,
+      "different_ids": 1,
+      "heldout": 0.06355609301656896,
+      "logit": 1.16367769241333,
+      "mean_top5": 0.9804878048780485,
+      "min_top5": 0.8,
+      "positions": 79,
+      "relative": 0.06212090017751226,
+      "suffix": 9,
+      "targets": 32,
+      "trajectory": 8.738167426474699e-6
+    },
+    "other_allocations": [
+      8374923264,
+      226492416,
+      230701056
+    ],
+    "other_load_us": 9997434,
+    "positions": 79
+  }
+}

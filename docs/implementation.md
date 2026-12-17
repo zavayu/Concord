@@ -139,5 +139,5 @@ For each scenario compute placement regret as `(median_auto − best_matched_man
 
 1. Preserve the [physical baseline](m4-physical.md) and its placement-specific rejections. Repeat timings before using them for placement predictions.
 2. Collect the reverse link profile and laptop first-token times from the laptop capture.
-3. Generalize the fixture-specific loader, runtime geometry and worker limits; validate physical GPU and aggregate resident-memory capacity with larger verified artifacts. Retain the loopback results as separate controls.
+3. Run the [32B capacity trial](m4-capacity.md) on both GPUs. The loader and workers support a second reviewed geometry. Aggregate resident-memory capacity needs a still larger artifact. Retain loopback results as separate controls.
 4. Complete CPU thread/core-class profiling and production battery-sharing policy. Resolve persistent pairing, profile freshness, admission margins, model-family expansion and release licensing with evidence.

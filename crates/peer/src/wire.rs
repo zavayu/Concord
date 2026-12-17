@@ -13,6 +13,11 @@ pub struct Envelope {
 #[serde(deny_unknown_fields)]
 pub enum Msg {
     Trial(Trial),
+    CapacityInfo {
+        allocations: [u64; 3],
+        load_us: u64,
+    },
+    CapacityGate(bool),
     Qualify(qualification::Check),
     Evidence(qualification::Evidence),
     Hello {
@@ -116,11 +121,21 @@ impl Pipe {
         ensure(matches!(self.recv()?, Msg::Ok), "expected acknowledgement")
     }
     pub fn put_rows(&mut self, pos: usize, v: &[f32]) -> Result<()> {
+        self.send_rows(pos, v, Model::Qwen)
+    }
+    pub fn send_rows(&mut self, pos: usize, v: &[f32], model: Model) -> Result<()> {
+        let width = model.geometry().width;
+        ensure(
+            v.len().is_multiple_of(width)
+                && (1..=512).contains(&(v.len() / width))
+                && v.iter().all(|x| x.is_finite()),
+            "invalid outgoing rows",
+        )?;
         let raw = bytemuck::cast_slice(v);
         self.send(Msg::Tensor {
             pos,
-            rows: v.len() / WIDTH,
-            width: WIDTH,
+            rows: v.len() / width,
+            width,
             bytes: raw.len(),
             format: "f32le".into(),
         })?;
@@ -129,6 +144,14 @@ impl Pipe {
         Ok(())
     }
     pub fn get_rows(&mut self, position: usize, count: usize) -> Result<Vec<f32>> {
+        self.receive_rows(position, count, Model::Qwen)
+    }
+    pub fn receive_rows(
+        &mut self,
+        position: usize,
+        count: usize,
+        model: Model,
+    ) -> Result<Vec<f32>> {
         let Msg::Tensor {
             pos,
             rows,
@@ -143,12 +166,12 @@ impl Pipe {
             pos == position
                 && rows == count
                 && (1..=512).contains(&rows)
-                && width == WIDTH
-                && bytes == rows * WIDTH * 4
+                && width == model.geometry().width
+                && bytes == rows * width * 4
                 && format == "f32le",
             "tensor shape or position",
         )?;
-        let mut v = vec![0f32; rows * WIDTH];
+        let mut v = vec![0f32; rows * width];
         self.io.read_exact(bytemuck::cast_slice_mut(&mut v))?;
         ensure(v.iter().all(|x| x.is_finite()), "nonfinite activation")?;
         Ok(v)

@@ -306,3 +306,31 @@ fn qualify_exact_cpu_link() -> Result<()> {
     assert!(a.qualify(b.id(), Pool::Cpu, true, Case::Ocean, 24).is_err());
     Ok(())
 }
+
+#[test]
+fn capacity_rows_are_bound_to_model() {
+    let width = Model::Qwen32.geometry().width;
+    let mut data = frame(
+        1,
+        VERSION,
+        Msg::Tensor {
+            pos: 0,
+            rows: 1,
+            width,
+            bytes: 4 * width,
+            format: "f32le".into(),
+        },
+    );
+    data.extend(vec![0; 4 * width]);
+    assert!(raw(data.clone()).get_rows(0, 1).is_err());
+    assert_eq!(
+        raw(data.clone())
+            .receive_rows(0, 1, Model::Qwen32)
+            .unwrap()
+            .len(),
+        width
+    );
+    let n = data.len();
+    data[n - 4..].copy_from_slice(&f32::NAN.to_le_bytes());
+    assert!(raw(data).receive_rows(0, 1, Model::Qwen32).is_err());
+}

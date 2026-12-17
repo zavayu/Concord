@@ -1,0 +1,52 @@
+{
+  "head": {
+    "accepted": false,
+    "allocations": [
+      11470434304,
+      310378496,
+      226504804
+    ],
+    "cut": 27,
+    "estimate": 12317683712,
+    "load_us": 4818162,
+    "metrics": {
+      "boundary": 82.12890625,
+      "calls": 41,
+      "different_ids": 1,
+      "heldout": 0.009668383450035796,
+      "logit": 0.5455782413482666,
+      "mean_top5": 0.9853658536585364,
+      "min_top5": 0.8,
+      "positions": 79,
+      "relative": 0.030161401192566408,
+      "suffix": 9,
+      "targets": 32,
+      "trajectory": 0.0011898337303948088
+    },
+    "other_allocations": [
+      8374923264,
+      226492416,
+      230701056
+    ],
+    "other_load_us": 10629955,
+    "positions": 79
+  },
+  "prefix": {
+    "accepted": false,
+    "allocations": [
+      8374923264,
+      226492416,
+      230701056
+    ],
+    "cut": 27,
+    "estimate": 9138286592,
+    "load_us": 10629955,
+    "other_allocations": [
+      11470434304,
+      310378496,
+      226504804
+    ],
+    "other_load_us": 4818162,
+    "positions": 79
+  }
+}

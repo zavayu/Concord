@@ -303,6 +303,8 @@ int main(int argc, char **argv) {
         json result;
         if (argc == 2 && std::string(argv[1]) == "capacity-reference")
             result = capacity_reference();
+        else if (argc == 2 && std::string(argv[1]) == "capacity-diagnose")
+            result = capacity_reference(true);
         else if ((argc == 3 || argc == 4 || argc == 5) &&
                  (std::string(argv[1]) == "calibrate" || std::string(argv[1]) == "accelerate")) {
             check(argc < 4 || std::string(argv[3]) != "CUDA" ||

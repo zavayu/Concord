@@ -1,5 +1,5 @@
 // Calibrate on two complete, unsplit llama.cpp graphs. Only the offload count changes.
-static json capacity_reference() {
+static json capacity_reference(bool diagnose = false) {
     const auto g = capacity_geometry;
     const std::set<int> cuts{19, 20, 21, 22, 23, 24, 27, 40, 41, 42, 43, 44, 45};
     const std::string path = "models/qwen32.gguf";
@@ -9,8 +9,9 @@ static json capacity_reference() {
     for (int offload : {37, 32}) {
         Trace trace;
         trace.cuts = cuts;
+        trace.record_devices = diagnose;
         Stage model(path, {0, g.layers, g}, 22ull * 1024 * MiB, &trace, llama_init_from_model,
-                    nullptr, offload);
+                    nullptr, diagnose ? 37 : offload, diagnose && offload == 37);
         Variation metrics;
         Tokens input =
             model.tokenize("<|im_start|>system\nYou are Qwen, created by Alibaba Cloud. You are a "
@@ -48,10 +49,14 @@ static json capacity_reference() {
             }
             input = {i < 32 ? targets.at(i) : held.at(i - 32)};
         }
+        if (diagnose)
+            result[offload == 37 ? "auto_ops" : "fixed_ops"] = trace.operations;
         if (offload == 32)
             result["variation"] = metrics.report();
         result["allocations"][std::to_string(offload)] = model.telemetry.at("allocated_total");
     }
+    if (diagnose)
+        return result;
     std::filesystem::create_directories("private/capacity");
     std::ofstream file("private/capacity/reference.bin", std::ios::binary);
     file.exceptions(std::ios::badbit | std::ios::failbit);

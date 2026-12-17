@@ -55,16 +55,18 @@ struct Trace {
     std::set<int> cuts;
     Rows rows;
     bool failed = false;
+    bool record_devices = false;
     static bool observe(ggml_tensor *t, bool ask, void *opaque) noexcept {
         auto &trace = *static_cast<Trace *>(opaque);
-        if (ask && trace.required && t->op != GGML_OP_NONE && t->op != GGML_OP_VIEW &&
-            t->op != GGML_OP_TRANSPOSE && t->op != GGML_OP_RESHAPE && t->op != GGML_OP_PERMUTE) {
+        if (ask && (trace.required || trace.record_devices) && t->op != GGML_OP_NONE &&
+            t->op != GGML_OP_VIEW && t->op != GGML_OP_TRANSPOSE && t->op != GGML_OP_RESHAPE &&
+            t->op != GGML_OP_PERMUTE) {
             try {
                 auto type = storage(t);
                 const auto key =
                     std::string(ggml_backend_buft_name(type)) + "/" + ggml_op_name(t->op);
                 ++trace.operations[key];
-                if (type != trace.required && trace.misplaced.empty())
+                if (trace.required && type != trace.required && trace.misplaced.empty())
                     trace.misplaced = key + "/" + t->name;
             } catch (...) {
                 trace.failed = true;
@@ -73,8 +75,17 @@ struct Trace {
         if (std::strncmp(t->name, "l_out-", 6) != 0)
             return false;
         int cut = std::atoi(t->name + 6) + 1;
-        if (ask)
+        if (ask) {
+            if (trace.record_devices && trace.cuts.count(cut)) {
+                try {
+                    ++trace.operations[std::string(ggml_backend_buft_name(storage(t))) + "/" +
+                                       t->name];
+                } catch (...) {
+                    trace.failed = true;
+                }
+            }
             return trace.cuts.count(cut) != 0;
+        }
         try {
             check(t->type == GGML_TYPE_F32 && t->ne[0] == trace.hidden && t->ne[1] > 0 &&
                       ggml_is_contiguous(t),
@@ -130,7 +141,7 @@ class Stage {
     json telemetry;
     Stage(const std::string &path, Range span, size_t budget, Trace *trace = nullptr,
           decltype(&llama_init_from_model) allocate = llama_init_from_model,
-          ggml_backend_dev_t device = nullptr, int reference_layers = 0)
+          ggml_backend_dev_t device = nullptr, int reference_layers = 0, bool offload_ops = true)
         : r(span), cap(budget) {
         const auto expected = inspect(path, r);
         if (trace)
@@ -152,6 +163,9 @@ class Stage {
         auto mp = llama_model_default_params();
         devices[0] = device;
         mp.devices = devices;
+        // Match the standard (non-repacked) CPU weights in a Vulkan host-buffer reference.
+        if (!device && !reference_layers && width == capacity_geometry.hidden)
+            mp.use_extra_bufts = false;
         mp.n_gpu_layers = 0;
         if (reference_layers) {
             observer = trace;
@@ -199,6 +213,8 @@ class Stage {
             for (auto &[name, t] : llama_internal_get_tensor_map(model.get()))
                 check(storage(t) == observer->required, "off-device weight: " + name);
         auto cp = llama_context_default_params();
+        if (reference_layers)
+            cp.op_offload = offload_ops;
         cp.n_ctx = window;
         cp.n_batch = cp.n_ubatch = 512;
         cp.n_outputs_max = r.head() ? 1 : 512;

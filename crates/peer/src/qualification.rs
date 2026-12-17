@@ -130,8 +130,12 @@ fn loss(v: &[f32], target: usize) -> f64 {
 }
 impl Evidence {
     fn hidden(&mut self, a: &[f32], b: &[f32]) -> Result<()> {
-        ensure(a.len() == b.len() && a.len().is_multiple_of(WIDTH), "shape")?;
-        for (x, y) in a.chunks(WIDTH).zip(b.chunks(WIDTH)) {
+        self.residual(a, b, Model::Qwen)
+    }
+    pub(super) fn residual(&mut self, a: &[f32], b: &[f32], model: Model) -> Result<()> {
+        let width = model.geometry().width;
+        ensure(a.len() == b.len() && a.len().is_multiple_of(width), "shape")?;
+        for (x, y) in a.chunks(width).zip(b.chunks(width)) {
             let (mut norm, mut sum) = (0., 0.);
             for (&u, &v) in x.iter().zip(y) {
                 let d = u as f64 - v as f64;
@@ -145,7 +149,19 @@ impl Evidence {
         Ok(())
     }
     fn scores(&mut self, a: &[f32], b: &[f32], label: Option<(i32, bool)>) -> Result<()> {
-        ensure(a.len() == 151936 && b.len() == a.len(), "vocabulary")?;
+        self.projection(a, b, label, Model::Qwen)
+    }
+    pub(super) fn projection(
+        &mut self,
+        a: &[f32],
+        b: &[f32],
+        label: Option<(i32, bool)>,
+        model: Model,
+    ) -> Result<()> {
+        ensure(
+            a.len() == model.geometry().vocab as usize && b.len() == a.len(),
+            "vocabulary",
+        )?;
         let (one, two) = (top(a), top(b));
         for (&x, &y) in a.iter().zip(b) {
             ensure(x.is_finite() && y.is_finite(), "nonfinite score")?;
@@ -161,13 +177,32 @@ impl Evidence {
                 self.heldout += delta;
                 self.suffix += 1;
             } else {
-                ensure(one[0] == id, "CPU oracle differs from golden")?;
+                ensure(one[0] == id, "oracle differs from golden")?;
                 self.different_ids += usize::from(two[0] != id);
                 self.trajectory += delta;
                 self.targets += 1;
             }
         }
         Ok(())
+    }
+    pub(super) fn capacity() -> Self {
+        Self {
+            min_top5: 1.,
+            ..Default::default()
+        }
+    }
+    pub(super) fn finish_capacity(&mut self, limits: &serde_json::Value) -> Result<bool> {
+        ensure(self.targets == 32 && self.suffix == 9, "capacity evidence")?;
+        self.calls = self.targets + self.suffix;
+        self.positions = 39 + self.calls - 1;
+        self.mean_top5 /= self.calls as f64;
+        self.trajectory = self.trajectory.abs() / self.targets as f64;
+        self.heldout = self.heldout.abs() / self.suffix as f64;
+        self.within(|key| {
+            limits[key]
+                .as_f64()
+                .ok_or_else(|| "missing capacity bound".into())
+        })
     }
     fn accepted(&self, o: &str, case: Case) -> Result<bool> {
         let manifest: serde_json::Value = serde_json::from_str(LIMITS)?;
@@ -199,6 +234,9 @@ impl Evidence {
             };
             row[key].as_f64().ok_or_else(|| "missing gate".into())
         };
+        self.within(bound)
+    }
+    fn within(&self, bound: impl Fn(&str) -> Result<f64>) -> Result<bool> {
         Ok(self.boundary <= bound("boundary")?
             && self.relative <= bound("relative")?
             && self.logit <= bound("logit")?
