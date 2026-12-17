@@ -1,5 +1,5 @@
 {
-  "source": "Laptop CUDA calibration checkpoint (see Git history)",
+  "source": "Laptop CUDA qualification branch; calibration frozen at 83d7c1e",
   "platform": "Windows 11 x86-64",
   "cpu": "Intel Core i9-12900H",
   "physical_ram_bytes": 16855977984,
@@ -7,7 +7,7 @@
   "vram_mib": 8192,
   "compute_capability": "8.6",
   "driver": "555.97",
-  "power": "AC",
+  "power": "AC and battery (separate captured trials)",
   "rust": "1.98.1",
   "msvc": "19.44.35222",
   "cmake": "cmake version 3.31.6-msvc6",
@@ -20,8 +20,14 @@
   "cpu_invalid_tests_passed": 2,
   "cpu_range_tests_passed": 4,
   "runtime_tests_passed": 4,
-  "peer_tests_passed": 8,
+  "peer_tests_passed": 9,
   "physical_network_tested": false,
-  "battery_tested": false,
-  "ptx_jit_disabled": true
+  "battery_tested": true,
+  "ptx_jit_disabled": true,
+  "cuda_worker_loss_recovery_passed": true,
+  "rust_format_passed": true,
+  "clippy_all_features_passed": true,
+  "native_format_passed": true,
+  "hosted_ci_verified": false,
+  "portable_toolchain_kernel_and_cublas_smoke_passed": true
 }

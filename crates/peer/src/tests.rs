@@ -1,6 +1,50 @@
 use super::*;
 
 #[test]
+fn cuda_qualification_is_enforced_before_loading() -> Result<()> {
+    let (a, b) = peers()?;
+    let profile: serde_json::Value =
+        serde_json::from_str(include_str!("../../../fixtures/m4-cuda-rejected.json"))?;
+    for artifact in [Artifact::Qwen, Artifact::Tied] {
+        for order in ["cg", "gc", "gg"] {
+            for cut in 1..24 {
+                let mut left = a.span(0, cut);
+                let mut right = b.span(cut, 24);
+                left.pool = if order.starts_with('g') {
+                    Pool::Cuda
+                } else {
+                    Pool::Cpu
+                };
+                right.pool = if order.ends_with('g') {
+                    Pool::Cuda
+                } else {
+                    Pool::Cpu
+                };
+                let blocked = profile["orders"][artifact.name()][order]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|v| *v == cut);
+                assert_eq!(
+                    a.plan(artifact, vec![left, right], 1).validate().is_ok(),
+                    !blocked
+                );
+            }
+        }
+    }
+    let mut left = a.span(0, 12);
+    left.pool = Pool::Vulkan;
+    let mut right = b.span(12, 24);
+    right.pool = Pool::Cuda;
+    assert!(
+        a.plan(Artifact::Qwen, vec![left, right], 1)
+            .validate()
+            .is_err()
+    );
+    Ok(())
+}
+
+#[test]
 fn explicit_private_routes_and_pins() -> Result<()> {
     for address in [
         "0.0.0.0:0",
@@ -194,8 +238,21 @@ fn stale_step_does_not_rewrite_kv() -> Result<()> {
 #[test]
 #[ignore = "M3 worker and verified fixture"]
 fn worker_loss_and_later_request() -> Result<()> {
-    let (a, b) = peers()?;
-    let c = Peer::start(vec![Artifact::Qwen], true)?;
+    worker_loss_on(Pool::Cpu)
+}
+
+#[cfg(feature = "cuda-tests")]
+#[test]
+#[ignore = "requires the qualified CUDA worker and verified fixture"]
+fn gpu_worker_loss_and_later_request() -> Result<()> {
+    worker_loss_on(Pool::Cuda)
+}
+
+fn worker_loss_on(pool: Pool) -> Result<()> {
+    let a = Peer::start(vec![], false)?;
+    let b = Peer::start_on(pool, vec![Artifact::Qwen], true)?;
+    let c = Peer::start_on(pool, vec![Artifact::Qwen], true)?;
+    pair(&a, &b)?;
     pair(&a, &c)?;
     pair(&b, &c)?;
     let run = |f: &mut dyn FnMut(i32, &[u8]) -> Result<()>| {

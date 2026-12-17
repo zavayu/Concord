@@ -1,0 +1,32 @@
+{
+  "scope": "CUDA qualification and AC/battery timing, including idle periods",
+  "timezone": "America/Chicago",
+  "samples": 2021,
+  "first_sample": "2026/12/16 23:41:29.577",
+  "last_sample": "2026/12/17 00:16:17.962",
+  "temperature_c": {
+    "min": 45.0,
+    "max": 57.0
+  },
+  "power_draw_w": {
+    "min": 9.05,
+    "max": 35.61
+  },
+  "power_limit_w": null,
+  "sm_clock_mhz": {
+    "min": 210.0,
+    "max": 510.0
+  },
+  "memory_clock_mhz": {
+    "min": 405.0,
+    "max": 5500.0
+  },
+  "memory_used_mib": {
+    "min": 416.0,
+    "max": 1452.0
+  },
+  "gpu_utilization_percent": {
+    "min": 0.0,
+    "max": 88.0
+  }
+}

@@ -72,7 +72,7 @@ The coordinator and each executor must be paired. Direct activation links additi
 
 ## 3. Control and execution state
 
-The [M3 loopback protocol](m3.md) implements explicit enrollment, mutual TLS, one compatible plan version, ordered control and direct tensor channels. Its exclusive slot lasts for the control connection. The renewable lease and inventory contracts below describe later work.
+The [M3 loopback protocol](m3.md) implements explicit enrollment, mutual TLS, one compatible plan version, ordered control and direct tensor channels. Its exclusive slot lasts for the control connection. M4 adds explicitly bound private routes and a CPU/CUDA plan ABI for its qualification harness. Identities and enrollment remain ephemeral; Vulkan/CUDA pairs and CUDA chains beyond two stages are rejected pending qualification. The renewable lease and inventory contracts below describe later work.
 
 Use a versioned, length-bounded schema. Envelope fields include protocol major/minor, peer incarnation, request ID, attempt, plan digest, message kind and sequence. Reject unknown required features before admission. Authenticate using the connection identity. Never rely solely on a node ID in the payload.
 

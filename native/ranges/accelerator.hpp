@@ -87,6 +87,7 @@ static json accelerate(const std::string &name, bool calibrate,
             cuts.insert(i);
     } else
         cuts = spec.at("cuts").get<std::set<int>>();
+    std::cerr << name << " CPU oracle\n";
     auto steps = reference(path, gold, cuts);
     json report = {
         {"case", name}, {"accelerator", backend}, {"total", total}, {"available", available}};
@@ -95,11 +96,16 @@ static json accelerate(const std::string &name, bool calibrate,
         limits = read(limits_path.c_str()).at(name);
     std::vector<Step> vk;
     {
+        std::cerr << name << " unsplit " << backend << "\n";
         Trace trace;
         trace.cuts = cuts;
         Stage full(path, {0, blocks}, 1024 * MiB, &trace, llama_init_from_model, device);
         Variation baseline;
+        size_t progress = 0;
         for (const auto &step : steps) {
+            if (progress % 32 == 0)
+                std::cerr << name << " unsplit step " << progress << "\n";
+            ++progress;
             trace.rows.clear();
             auto scores = full.forward(step.input);
             check(!trace.failed && trace.rows.size() == cuts.size(), "trace missing");
@@ -120,15 +126,21 @@ static json accelerate(const std::string &name, bool calibrate,
     for (int cut : cuts) {
         for (std::string order :
              {std::string(2, gpu), std::string("c") + gpu, std::string(1, gpu) + "c"}) {
+            std::cerr << name << " cut " << cut << " " << order << " loading\n";
             Stage left(path, {0, cut}, 1024 * MiB, nullptr, llama_init_from_model,
                        order[0] == gpu ? device : nullptr);
             Stage right(path, {cut, blocks}, 1024 * MiB, nullptr, llama_init_from_model,
                         order[1] == gpu ? device : nullptr);
             Variation delta;
+            std::cerr << name << " cut " << cut << " " << order << " executing\n";
             double same_hidden = 0, same_logits = 0;
             for (const auto &step : steps) {
+                if (delta.calls % 32 == 0)
+                    std::cerr << name << " " << order << " step " << delta.calls << " left\n";
                 auto values = left.forward(step.input);
                 delta.hidden(step.boundary.at(cut), values);
+                if (delta.calls % 32 == 0)
+                    std::cerr << name << " " << order << " step " << delta.calls << " right\n";
                 auto scores = right.forward({}, values);
                 if (order == std::string(2, gpu)) {
                     auto &ref = vk.at(delta.calls);

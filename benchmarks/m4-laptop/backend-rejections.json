@@ -5,7 +5,8 @@
       "ocean",
       "CUDA"
     ],
-    "rejected": true
+    "rejected": true,
+    "build": "CPU"
   },
   {
     "arguments": [
@@ -13,7 +14,8 @@
       "ocean",
       "Other"
     ],
-    "rejected": true
+    "rejected": true,
+    "build": "CPU"
   },
   {
     "arguments": [
@@ -21,6 +23,19 @@
       "ocean",
       "CUDA"
     ],
+    "rejected": true,
+    "build": "CPU"
+  },
+  {
+    "build": "CUDA",
+    "arguments": [
+      "calibrate",
+      "ocean",
+      "CUDA"
+    ],
+    "environment": {
+      "GGML_CUDA_ENABLE_UNIFIED_MEMORY": "1"
+    },
     "rejected": true
   }
 ]

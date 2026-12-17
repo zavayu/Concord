@@ -1,0 +1,159 @@
+{
+  "cg": {
+    "report": {
+      "control_bytes": 24056,
+      "elapsed_us": 4773829,
+      "first_us": 3633474,
+      "generated": 32,
+      "init_control_bytes": 2426,
+      "prompt_tokens": 39,
+      "stages": [
+        {
+          "activation_in": 0,
+          "activation_out": 250880,
+          "begin": 0,
+          "calls": 32,
+          "data_headers": 6046,
+          "end": 14,
+          "estimated_cpu": 355476736,
+          "positions": 70
+        },
+        {
+          "activation_in": 250880,
+          "activation_out": 0,
+          "begin": 14,
+          "calls": 32,
+          "data_headers": 6046,
+          "end": 24,
+          "estimated_cpu": 0,
+          "estimated_device": 356467968,
+          "pool": "Cuda",
+          "positions": 70
+        }
+      ]
+    },
+    "same_as_cuda": false
+  },
+  "g": {
+    "report": {
+      "control_bytes": 0,
+      "elapsed_us": 3140045,
+      "first_us": 2871127,
+      "generated": 32,
+      "init_control_bytes": 0,
+      "prompt_tokens": 39,
+      "stages": [
+        {
+          "activation_in": 0,
+          "activation_out": 0,
+          "begin": 0,
+          "calls": 32,
+          "data_headers": 0,
+          "end": 24,
+          "estimated_cpu": 0,
+          "estimated_device": 611281408,
+          "pool": "Cuda",
+          "positions": 70
+        }
+      ]
+    },
+    "same_as_cuda": true
+  },
+  "gc": {
+    "report": {
+      "control_bytes": 24056,
+      "elapsed_us": 4454755,
+      "first_us": 3177960,
+      "generated": 32,
+      "init_control_bytes": 2426,
+      "prompt_tokens": 39,
+      "stages": [
+        {
+          "activation_in": 0,
+          "activation_out": 250880,
+          "begin": 0,
+          "calls": 32,
+          "data_headers": 6046,
+          "end": 17,
+          "estimated_cpu": 0,
+          "estimated_device": 388940800,
+          "pool": "Cuda",
+          "positions": 70
+        },
+        {
+          "activation_in": 250880,
+          "activation_out": 0,
+          "begin": 17,
+          "calls": 32,
+          "data_headers": 6046,
+          "end": 24,
+          "estimated_cpu": 323003904,
+          "positions": 70
+        }
+      ]
+    },
+    "same_as_cuda": false
+  },
+  "gg": {
+    "report": {
+      "control_bytes": 24097,
+      "elapsed_us": 3699310,
+      "first_us": 3303122,
+      "generated": 32,
+      "init_control_bytes": 2454,
+      "prompt_tokens": 39,
+      "stages": [
+        {
+          "activation_in": 0,
+          "activation_out": 250880,
+          "begin": 0,
+          "calls": 32,
+          "data_headers": 6046,
+          "end": 12,
+          "estimated_cpu": 0,
+          "estimated_device": 332778496,
+          "pool": "Cuda",
+          "positions": 70
+        },
+        {
+          "activation_in": 250880,
+          "activation_out": 0,
+          "begin": 12,
+          "calls": 32,
+          "data_headers": 6046,
+          "end": 24,
+          "estimated_cpu": 0,
+          "estimated_device": 379166208,
+          "pool": "Cuda",
+          "positions": 70
+        }
+      ]
+    },
+    "same_as_cuda": true
+  },
+  "remote": {
+    "report": {
+      "control_bytes": 12785,
+      "elapsed_us": 3107794,
+      "first_us": 2832543,
+      "generated": 32,
+      "init_control_bytes": 1117,
+      "prompt_tokens": 39,
+      "stages": [
+        {
+          "activation_in": 0,
+          "activation_out": 0,
+          "begin": 0,
+          "calls": 32,
+          "data_headers": 0,
+          "end": 24,
+          "estimated_cpu": 0,
+          "estimated_device": 611281408,
+          "pool": "Cuda",
+          "positions": 70
+        }
+      ]
+    },
+    "same_as_cuda": true
+  }
+}

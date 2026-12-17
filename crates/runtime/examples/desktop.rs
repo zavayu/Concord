@@ -10,7 +10,13 @@ fn us(t: Instant) -> u64 {
     t.elapsed().as_micros() as u64
 }
 
-fn trial(order: &str, prompt: &[i32], tokens: &[i32]) -> io::Result<Value> {
+fn trial(
+    order: &str,
+    prompt: &[i32],
+    tokens: &[i32],
+    cut: u64,
+    max_differences: usize,
+) -> io::Result<Value> {
     let mut chain = Vec::new();
     let mut starts = vec![];
     let mut loads = vec![];
@@ -25,8 +31,8 @@ fn trial(order: &str, prompt: &[i32], tokens: &[i32]) -> io::Result<Value> {
         let t = Instant::now();
         s.load(
             Model::Qwen,
-            (index * 12) as u64,
-            if index + 1 == order.len() { 24 } else { 12 },
+            if index == 0 { 0 } else { cut },
+            if index + 1 == order.len() { 24 } else { cut },
         )?;
         loads.push(us(t));
         chain.push(s);
@@ -66,14 +72,16 @@ fn trial(order: &str, prompt: &[i32], tokens: &[i32]) -> io::Result<Value> {
             assert_eq!(prev, &ids);
         }
         let different = ids.iter().zip(tokens).filter(|(a, b)| a != b).count();
-        assert!(different <= 4);
+        assert!(different <= max_differences);
         reference = Some(ids);
         passes.push(json!({"steps_us":steps,"different":different}));
     }
     for s in chain {
         s.shutdown()?;
     }
-    Ok(json!({"order":order,"start_us":starts,"load_us":loads,"passes":passes}))
+    Ok(
+        json!({"order":order,"cut":if order.len()==2 {Some(cut)} else {None},"start_us":starts,"load_us":loads,"passes":passes}),
+    )
 }
 
 fn main() -> io::Result<()> {
@@ -104,8 +112,27 @@ fn main() -> io::Result<()> {
             cases.swap(i, (seed >> 32) as usize % (i + 1));
         }
         for order in cases {
-            eprintln!("testing {order}");
-            runs.push(trial(order, &prompt, &tokens)?);
+            let cut = if !args.is_empty() && order.len() == 2 {
+                let profile: Value =
+                    serde_json::from_str(include_str!("../../../fixtures/m4-cuda-rejected.json"))?;
+                let rejected = profile["orders"]["qwen"][order]
+                    .as_array()
+                    .ok_or_else(|| io::Error::other("missing CUDA qualification profile"))?;
+                (1u64..24)
+                    .filter(|cut| !rejected.iter().any(|v| *v == *cut))
+                    .min_by_key(|cut| cut.abs_diff(12))
+                    .ok_or_else(|| io::Error::other("no qualified CUDA cut"))?
+            } else {
+                12
+            };
+            eprintln!("testing {order} cut {cut}");
+            runs.push(trial(
+                order,
+                &prompt,
+                &tokens,
+                cut,
+                if args.is_empty() { 4 } else { 3 },
+            )?);
         }
     }
     println!("{}", json!({"runs":runs}));

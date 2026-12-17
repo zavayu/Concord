@@ -45,6 +45,20 @@ fn main() -> Result<()> {
                 .iter()
                 .filter(|x| x["order"] == order && x["accepted"] == true)
                 .filter_map(|x| x["cut"].as_u64())
+                .filter(|cut| {
+                    if !cuda {
+                        return true;
+                    }
+                    let rejected: Value = serde_json::from_str(include_str!(
+                        "../../../fixtures/m4-cuda-rejected.json"
+                    ))
+                    .unwrap();
+                    !rejected["orders"]["qwen"][&order]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .any(|v| *v == *cut)
+                })
                 .min_by_key(|cut| cut.abs_diff(12))
                 .ok_or("no qualified cut for this device order")?;
             spans[0].end = cut.try_into()?;

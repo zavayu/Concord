@@ -178,6 +178,32 @@ impl Plan {
             next = s.end;
         }
         ensure(next == 24, "missing layers")?;
+        if self.stages.iter().any(|s| s.pool == Pool::Cuda) {
+            ensure(
+                self.stages.len() <= 2,
+                "CUDA chains beyond two stages are unqualified",
+            )?;
+            ensure(
+                !self.stages.iter().any(|s| s.pool == Pool::Vulkan),
+                "Vulkan/CUDA pairs require physical numerical qualification",
+            )?;
+            if let [left, right] = self.stages.as_slice() {
+                let rejected: serde_json::Value =
+                    serde_json::from_str(include_str!("../../../fixtures/m4-cuda-rejected.json"))?;
+                let order = format!(
+                    "{}{}",
+                    if left.pool.cpu() { "c" } else { "g" },
+                    if right.pool.cpu() { "c" } else { "g" }
+                );
+                let cuts = rejected["orders"][self.artifact.name()][&order]
+                    .as_array()
+                    .ok_or("missing CUDA qualification record")?;
+                ensure(
+                    !cuts.iter().any(|cut| *cut == left.end),
+                    "CPU/CUDA split failed numerical validation",
+                )?;
+            }
+        }
         // Both the origin and each executor enforce known desktop failures.
         if let [left, right] = self.stages.as_slice()
             && left.pool == Pool::Vulkan
