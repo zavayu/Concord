@@ -314,6 +314,8 @@ int main(int argc, char **argv) {
                                      "END CAP_MIB | exercise");
         llama_backend_free();
         std::cout << result.dump() << "\n";
+        if (result.value("rejected", 0) > 0)
+            return 2;
     } catch (const std::exception &e) {
         std::cerr << "ranges: " << e.what() << "\n";
         return 1;

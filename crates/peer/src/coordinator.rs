@@ -44,7 +44,7 @@ impl Peer {
             origin: self.id().into(),
             request: self.node.serial.fetch_add(1, Ordering::Relaxed),
             attempt: 1,
-            abi: ABI.into(),
+            abi: abi(&stages).into(),
             artifact,
             digest: artifact.digest(),
             stages,
@@ -156,7 +156,8 @@ impl Peer {
                 return Err("unreleased".into());
             };
             ensure(
-                stats.begin == s.begin
+                stats.pool == s.pool
+                    && stats.begin == s.begin
                     && stats.end == s.end
                     && stats.positions == pos
                     && stats.calls == n.div_ceil(512) + generated - 1
@@ -188,10 +189,14 @@ impl Peer {
             self.node.models.contains(&plan.artifact),
             "missing local model",
         )?;
-        let (mut w, bytes) = plan.artifact.load(0, 24)?;
+        let pool = self.node.pool;
+        ensure(plan.stages[0].pool == pool, "wrong local pool")?;
+        let (mut w, bytes) = plan.artifact.load(pool, 0, 24)?;
         let mut stats = Stats {
             end: 24,
-            estimated_cpu: bytes,
+            pool,
+            estimated_device: (!pool.cpu()).then_some(bytes),
+            estimated_cpu: if pool.cpu() { bytes } else { 0 },
             ..Default::default()
         };
         let ids = w.chat(prompt)?;

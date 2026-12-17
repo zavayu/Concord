@@ -1,5 +1,19 @@
 use super::*;
 
+#[test]
+fn reject_failed_device_plans_before_loading() -> Result<()> {
+    let (a, b) = peers()?;
+    let mut left = a.span(0, 12);
+    left.pool = Pool::Vulkan;
+    let spans = vec![left, b.span(12, 24)];
+    a.plan(Artifact::Qwen, spans.clone(), 1).validate()?;
+    assert!(a.plan(Artifact::Tied, spans, 1).validate().is_err());
+    let mut wrong = b.span(0, 24);
+    wrong.pool = Pool::Vulkan;
+    assert!(hold(&a, &b, &a.plan(Artifact::Qwen, vec![wrong], 1)).is_err());
+    Ok(())
+}
+
 fn pair(a: &Peer, b: &Peer) -> Result<()> {
     a.enroll(b.contact(), b.id())?;
     b.enroll(a.contact(), a.id())

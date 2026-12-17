@@ -78,6 +78,7 @@ fn main() -> Result<()> {
             .windows(2)
             .enumerate()
             .map(|(i, c)| Span {
+                pool: concord_peer::Pool::Cpu,
                 peer: directory[i + 1].0.clone(),
                 begin: c[0],
                 end: c[1],

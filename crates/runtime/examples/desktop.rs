@@ -1,0 +1,105 @@
+//! M4 fixed-token single-host experiment. Keep all prompt and output data in memory.
+use concord_runtime::{Device, Model, Output, Session};
+use serde_json::{Value, json};
+use std::{
+    io,
+    time::{Instant, SystemTime, UNIX_EPOCH},
+};
+
+fn us(t: Instant) -> u64 {
+    t.elapsed().as_micros() as u64
+}
+
+fn trial(order: &str, prompt: &[i32], tokens: &[i32]) -> io::Result<Value> {
+    let mut chain = Vec::new();
+    let mut starts = vec![];
+    let mut loads = vec![];
+    for (index, device) in order.chars().enumerate() {
+        let t = Instant::now();
+        let mut s = Session::worker_for(if device == 'v' {
+            Device::Vulkan
+        } else {
+            Device::Cpu
+        })?;
+        starts.push(us(t));
+        let t = Instant::now();
+        s.load(
+            Model::Qwen,
+            (index * 12) as u64,
+            if index + 1 == order.len() { 24 } else { 12 },
+        )?;
+        loads.push(us(t));
+        chain.push(s);
+    }
+    let mut passes = Vec::new();
+    let mut reference = None;
+    for i in 0..5 {
+        if i != 0 {
+            for s in &mut chain {
+                s.reset()?;
+            }
+        }
+        let mut ids = Vec::new();
+        let mut steps = Vec::new();
+        for step in 0..tokens.len() {
+            let input = if step == 0 {
+                prompt
+            } else {
+                &tokens[step - 1..step]
+            };
+            let t = Instant::now();
+            let out = chain[0].tokens(input)?;
+            let left = us(t);
+            let id = match out {
+                Output::Token(id) => id,
+                Output::Rows(v) => {
+                    let Output::Token(id) = chain[1].rows(&v)? else {
+                        panic!("missing head")
+                    };
+                    id
+                }
+            };
+            steps.push([left, us(t)]);
+            ids.push(id);
+        }
+        if let Some(prev) = &reference {
+            assert_eq!(prev, &ids);
+        }
+        let different = ids.iter().zip(tokens).filter(|(a, b)| a != b).count();
+        assert!(different <= 4);
+        reference = Some(ids);
+        passes.push(json!({"steps_us":steps,"different":different}));
+    }
+    for s in chain {
+        s.shutdown()?;
+    }
+    Ok(json!({"order":order,"start_us":starts,"load_us":loads,"passes":passes}))
+}
+
+fn main() -> io::Result<()> {
+    let gold: Value = serde_json::from_str(if cfg!(windows) {
+        include_str!("../../../fixtures/windows.json")
+    } else {
+        include_str!("../../../fixtures/linux.json")
+    })?;
+    let prompt: Vec<i32> = serde_json::from_value(gold["ocean"]["prompt_ids"].clone())?;
+    let tokens: Vec<i32> = serde_json::from_value(gold["ocean"]["generated_ids"].clone())?;
+    let mut seed = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .subsec_nanos() as u64;
+    let mut runs = vec![];
+    for _ in 0..3 {
+        let mut cases = ["c", "v", "cv", "vc", "vv"];
+        for i in (1..cases.len()).rev() {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+            cases.swap(i, (seed >> 32) as usize % (i + 1));
+        }
+        for order in cases {
+            eprintln!("testing {order}");
+            runs.push(trial(order, &prompt, &tokens)?);
+        }
+    }
+    println!("{}", json!({"runs":runs}));
+    Ok(())
+}

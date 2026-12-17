@@ -112,6 +112,7 @@ static json accelerate(const std::string &name, bool calibrate) {
     }
     if (calibrate)
         return report;
+    report["rejected"] = 0;
     for (int cut : cuts) {
         for (std::string order : {"vv", "cv", "vc"}) {
             Stage left(path, {0, cut}, 1024 * MiB, nullptr, llama_init_from_model,
@@ -138,8 +139,14 @@ static json accelerate(const std::string &name, bool calibrate) {
                 check(same_hidden <= 1e-5 && same_logits <= 1e-5,
                       "Vulkan split drift: " + result.dump());
             }
+            try {
+                gate(result, limits);
+                result["accepted"] = true;
+            } catch (const std::runtime_error &) {
+                result["accepted"] = false;
+                report["rejected"] = report["rejected"].get<int>() + 1;
+            }
             std::cerr << name << " cut " << cut << " " << order << " " << result.dump() << "\n";
-            gate(result, limits);
             result["left"] = compact_stage(left);
             result["right"] = compact_stage(right);
             result["order"] = order;

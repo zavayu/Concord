@@ -12,6 +12,9 @@ using Tokens = std::vector<llama_token>;
 using Rows = std::map<int, Floats>;
 
 inline ggml_backend_dev_t discrete_vulkan() {
+    check(!std::getenv("GGML_VK_ALLOW_SYSMEM_FALLBACK") &&
+              !std::getenv("GGML_VK_PREFER_HOST_MEMORY"),
+          "host memory override forbidden for forced Vulkan");
     ggml_backend_dev_t selected = nullptr;
     for (size_t i = 0; i < ggml_backend_dev_count(); ++i) {
         auto dev = ggml_backend_dev_get(i);

@@ -60,3 +60,12 @@ target_compile_features(concord-fault-worker PRIVATE cxx_std_17)
 target_compile_definitions(concord-fault-worker PRIVATE CONCORD_FAULTS)
 target_link_libraries(concord-fault-worker PRIVATE concord_bridge)
 add_custom_target(concord-m2 DEPENDS concord-worker concord-fault-worker)
+
+if(GGML_VULKAN)
+    add_executable(concord-staging staging.cpp)
+    target_compile_features(concord-staging PRIVATE cxx_std_17)
+    target_include_directories(concord-staging SYSTEM PRIVATE
+        ${range_llama_SOURCE_DIR}/vendor ${range_llama_SOURCE_DIR}/src)
+    target_link_libraries(concord-staging PRIVATE llama)
+    add_custom_target(concord-m4 DEPENDS concord-ranges concord-worker concord-staging)
+endif()

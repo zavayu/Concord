@@ -48,6 +48,7 @@ impl Node {
             .position(|s| s.peer == self.id)
             .ok_or("not a participant")?;
         let span = &plan.stages[index];
+        ensure(span.pool == self.pool, "wrong execution pool")?;
         let prev = index.checked_sub(1).map(|i| &plan.stages[i].peer);
         let next = plan.stages.get(index + 1).map(|s| &s.peer);
         let authorized = || -> Result<()> {
@@ -68,11 +69,13 @@ impl Node {
         ctl.send(Msg::Held)?;
         ensure(matches!(ctl.recv()?, Msg::Load), "expected load")?;
         authorized()?;
-        let (mut worker, bytes) = plan.artifact.load(span.begin, span.end)?;
+        let (mut worker, bytes) = plan.artifact.load(self.pool, span.begin, span.end)?;
         let mut stats = Stats {
             begin: span.begin,
             end: span.end,
-            estimated_cpu: bytes,
+            pool: self.pool,
+            estimated_device: (!self.pool.cpu()).then_some(bytes),
+            estimated_cpu: if self.pool.cpu() { bytes } else { 0 },
             ..Default::default()
         };
         let (tx, rx) = mpsc::sync_channel(1);

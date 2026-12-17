@@ -18,8 +18,27 @@ mod coordinator;
 mod executor;
 mod tls;
 mod wire;
+use concord_runtime::Device;
 pub use coordinator::{Profile, Report};
 use wire::*;
+#[derive(Clone, Copy, Default, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub enum Pool {
+    #[default]
+    Cpu,
+    Vulkan,
+}
+impl Pool {
+    fn cpu(&self) -> bool {
+        *self == Self::Cpu
+    }
+}
+fn abi(spans: &[Span]) -> &'static str {
+    if spans.iter().all(|s| s.pool.cpu()) {
+        ABI
+    } else {
+        "qwen2-b13382-chat-v1-vk-cpu-f32le-896-2048-512-greedy"
+    }
+}
 pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
 const WAIT: Duration = Duration::from_secs(15);
 const ABI: &str = "qwen2-b13382-chat-v1-cpu-f32le-896-2048-512-greedy";
@@ -55,7 +74,7 @@ impl Artifact {
             .unwrap()
             .to_owned()
     }
-    fn load(self, begin: u8, end: u8) -> Result<(Session, u64)> {
+    fn load(self, pool: Pool, begin: u8, end: u8) -> Result<(Session, u64)> {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../models")
             .join(format!("{}.gguf", self.name()));
@@ -79,7 +98,10 @@ impl Artifact {
             format!("{:x}", h.finalize()) == self.digest(),
             "local artifact changed",
         )?;
-        let mut worker = Session::worker()?;
+        let mut worker = Session::worker_for(match pool {
+            Pool::Cpu => Device::Cpu,
+            Pool::Vulkan => Device::Vulkan,
+        })?;
         worker.timeout = WAIT;
         let bytes = worker.load(self.model(), begin.into(), end.into())?;
         let after = std::fs::symlink_metadata(path)?;
@@ -108,6 +130,8 @@ impl Artifact {
 #[serde(deny_unknown_fields)]
 pub struct Span {
     pub peer: String,
+    #[serde(default, skip_serializing_if = "Pool::cpu")]
+    pub pool: Pool,
     pub begin: u8,
     pub end: u8,
 }
@@ -129,7 +153,7 @@ impl Plan {
     }
     fn validate(&self) -> Result<()> {
         ensure(
-            self.abi == ABI
+            self.abi == abi(&self.stages)
                 && self.attempt == 1
                 && self.request > 0
                 && self.digest == self.artifact.digest()
@@ -149,11 +173,33 @@ impl Plan {
             )?;
             next = s.end;
         }
-        ensure(next == 24, "missing layers")
+        ensure(next == 24, "missing layers")?;
+        // Both the origin and each executor enforce known desktop failures.
+        if let [left, right] = self.stages.as_slice()
+            && left.pool == Pool::Vulkan
+            && right.pool == Pool::Cpu
+        {
+            let rejected: serde_json::Value =
+                serde_json::from_str(include_str!("../../../fixtures/m4-rejected.json"))?;
+            let cuts = &rejected["vulkan_to_cpu"][self.artifact.name()];
+            ensure(
+                !cuts
+                    .as_array()
+                    .ok_or("missing placement record")?
+                    .iter()
+                    .any(|cut| *cut == left.end),
+                "Vulkan to CPU split failed numerical validation",
+            )?;
+        }
+        Ok(())
     }
 }
 #[derive(Default, Serialize, Deserialize, Debug)]
 pub struct Stats {
+    #[serde(default, skip_serializing_if = "Pool::cpu")]
+    pub pool: Pool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub estimated_device: Option<u64>,
     pub begin: u8,
     pub end: u8,
     pub calls: usize,
@@ -188,6 +234,7 @@ impl Contact {
     }
 }
 struct Node {
+    pool: Pool,
     tls: tls::Identity,
     id: String,
     book: Mutex<HashMap<String, Contact>>,
@@ -234,11 +281,15 @@ pub struct Peer {
 }
 impl Peer {
     pub fn start(models: Vec<Artifact>, shared: bool) -> Result<Self> {
+        Self::start_on(Pool::Cpu, models, shared)
+    }
+    pub fn start_on(pool: Pool, models: Vec<Artifact>, shared: bool) -> Result<Self> {
         let listener = TcpListener::bind(("127.0.0.1", 0))?;
         let addr = listener.local_addr()?;
         let tls = tls::Identity::new()?;
         let id = hash(&tls.cert);
         let node = Arc::new(Node {
+            pool,
             tls,
             id,
             models,
@@ -306,6 +357,7 @@ impl Peer {
     }
     pub fn span(&self, begin: u8, end: u8) -> Span {
         Span {
+            pool: self.node.pool,
             peer: self.id().to_owned(),
             begin,
             end,
