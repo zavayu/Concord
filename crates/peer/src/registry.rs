@@ -119,7 +119,14 @@ fn open(root: &Path, path: &Path) -> Result<File> {
 }
 fn digest(fd: &mut File) -> Result<String> {
     let mut h = Sha256::new();
-    std::io::copy(fd, &mut h)?;
+    let mut block = vec![0u8; 1024 * 1024];
+    loop {
+        let n = fd.read(&mut block)?;
+        if n == 0 {
+            break;
+        }
+        h.update(&block[..n]);
+    }
     Ok(format!("{:x}", h.finalize()))
 }
 
@@ -352,17 +359,35 @@ impl Peer {
     pub fn reconcile(&self, roots: &[PathBuf]) -> Result<Scan> {
         self.node.refresh(Some(roots))
     }
-    /// Reconcile once before returning, then poll until the watch or peer is dropped.
+    /// Reconcile once, watch for changes, and periodically recover missed notifications.
     pub fn watch_models(&self, roots: &[PathBuf], interval: Duration) -> Result<ModelWatch> {
         ensure(
             interval >= Duration::from_millis(100),
             "invalid scan interval",
         )?;
+        use notify::{RecursiveMode, Watcher};
+        let (stop, wait) = mpsc::sync_channel(1);
+        let signal = stop.clone();
+        let mut watcher =
+            notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
+                if !matches!(event,Ok(e) if e.kind.is_access()) {
+                    let _ = signal.try_send(true);
+                }
+            })?;
+        for root in roots {
+            ensure(!link(&fs::symlink_metadata(root)?), "linked root")?;
+            watcher.watch(root, RecursiveMode::Recursive)?;
+        }
         self.reconcile(roots)?;
         let weak = Arc::downgrade(&self.node);
-        let (stop, wait) = mpsc::channel();
         let thread = thread::spawn(move || {
-            while let Err(mpsc::RecvTimeoutError::Timeout) = wait.recv_timeout(interval) {
+            let _watcher = watcher;
+            loop {
+                match wait.recv_timeout(interval) {
+                    Ok(false) | Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                    Ok(true) => thread::sleep(Duration::from_millis(70)),
+                    Err(mpsc::RecvTimeoutError::Timeout) => {}
+                }
                 let Some(node) = weak.upgrade() else { break };
                 if node.stop.load(Ordering::Acquire) {
                     break;
@@ -394,12 +419,12 @@ impl Peer {
 }
 
 pub struct ModelWatch {
-    stop: mpsc::Sender<()>,
+    stop: mpsc::SyncSender<bool>,
     thread: Option<thread::JoinHandle<()>>,
 }
 impl Drop for ModelWatch {
     fn drop(&mut self) {
-        let _ = self.stop.send(());
+        let _ = self.stop.send(false);
         if let Some(t) = self.thread.take() {
             let _ = t.join();
         }

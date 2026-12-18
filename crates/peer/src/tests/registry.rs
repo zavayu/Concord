@@ -51,7 +51,11 @@ fn discovered_alias_and_withdrawal() -> Result<()> {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../models/qwen.gguf"),
         &path,
     )?;
-    assert_eq!(b.reconcile(roots)?.hashed, 1);
+    let deadline = Instant::now() + Duration::from_secs(8);
+    while b.node.resolve(Artifact::Qwen, a.id()).is_err() {
+        assert!(Instant::now() < deadline, "model notification missed");
+        thread::sleep(Duration::from_millis(25));
+    }
     assert_eq!(b.reconcile(roots)?.reused, 1);
     let q = Artifact::Qwen;
     b.set_rules(vec![(
@@ -125,6 +129,13 @@ fn reuse_resets_kv_and_evicts() -> Result<()> {
     let (reused, ids) = run()?;
     assert!(!reused && !ids.is_empty());
     assert_eq!(b.pool_status().live, b.span(0, 24).demand(Artifact::Qwen)?);
+    assert_eq!(
+        a.resources(b.id())?.idle_range,
+        Some((Artifact::Qwen, 0, 24))
+    );
+    let other = Peer::start(vec![], false)?;
+    pair(&b, &other)?;
+    assert_eq!(other.resources(b.id())?.idle_range, None);
     assert_eq!(run()?, (true, ids));
     let mut limits = Limits::default();
     limits.host.free = Some(0);

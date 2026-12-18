@@ -24,6 +24,13 @@ impl Peer {
     }
 }
 impl Warm {
+    pub(super) fn visible_range(&self, node: &Node, caller: &str) -> Option<(Artifact, u8, u8)> {
+        ((caller == self.owner || caller == node.id) && self.valid(node)).then_some((
+            self.artifact,
+            self.begin,
+            self.end,
+        ))
+    }
     fn valid(&self, node: &Node) -> bool {
         self.since.elapsed() < *node.retention.lock().unwrap()
             && node.contact(&self.owner).is_ok()

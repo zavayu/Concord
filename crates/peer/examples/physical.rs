@@ -32,6 +32,10 @@ enum Command {
         #[serde(default = "default_artifact")]
         artifact: Artifact,
     },
+    Scan,
+    Inventory {
+        pin: String,
+    },
     Shutdown,
 }
 fn default_artifact() -> Artifact {
@@ -98,6 +102,16 @@ fn main() -> Result<()> {
                         },
                     )?;
                     json!({"event":"generated", "ids":ids, "text_bytes":bytes, "report":report})
+                }
+                Command::Scan => {
+                    peer.set_rules(vec![(Artifact::Tied, concord_peer::Sharing::LocalOnly)])?;
+                    peer.reconcile(&["models".into()])?;
+                    json!({"event":"scanned","count":peer.sync_inventory(peer.id(),None)?.models.len()})
+                }
+                Command::Inventory { pin } => {
+                    let first = peer.sync_inventory(&pin, None)?;
+                    let second = peer.sync_inventory(&pin, Some(&first))?;
+                    json!({"event":"inventory","unchanged":first==second,"models":first.models.iter().map(|m|m.artifact).collect::<Vec<_>>()})
                 }
                 Command::Shutdown => return Ok(json!({"event":"shutdown"})),
             })

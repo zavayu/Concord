@@ -233,6 +233,7 @@ mod tests {
         other.enroll(a.contact(), a.id())?;
         a.set_rules(vec![(Artifact::Qwen, Sharing::LocalOnly)])?;
         let id = a.id().to_owned();
+        assert!(a.node.resolve(Artifact::Qwen, &id).is_err());
         let serial = a.node.serial.load(Ordering::Relaxed);
         drop(a);
         let b = start()?;

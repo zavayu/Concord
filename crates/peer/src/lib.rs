@@ -1,4 +1,4 @@
-//! Explicit, ephemeral trusted peers for the M3 and M4 acceptance harnesses.
+//! Concord peer execution, local policy, model inventory and admission.
 use concord_runtime::{Model, Output, Session, WIDTH};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -414,7 +414,7 @@ impl Peer {
             store: Mutex::new(startup.store),
             rules: Mutex::new(startup.rules),
             sent: Mutex::default(),
-            catalog: Mutex::default(),
+            catalog: Mutex::new((startup.epoch != 0).then(registry::Catalog::default)),
             scanning: Mutex::default(),
             cpu_sample: Mutex::default(),
             limits: Mutex::default(),

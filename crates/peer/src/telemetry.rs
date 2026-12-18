@@ -3,6 +3,7 @@ use super::*;
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Resources {
     pub incarnation: u64,
+    pub idle_range: Option<(Artifact, u8, u8)>,
     pub pool: Pool,
     pub logical_threads: usize,
     pub cpu_busy_percent: Option<f64>,
@@ -56,7 +57,7 @@ impl Node {
         worker.shutdown().ok()?;
         reading
     }
-    pub(super) fn resources(&self) -> Resources {
+    pub(super) fn resources(&self, caller: &str) -> Resources {
         let mut last = self.cpu_sample.lock().unwrap();
         let cpu_busy_percent = cpu_sample().and_then(|now| {
             let prior = last.replace(now)?;
@@ -69,7 +70,16 @@ impl Node {
         let gpu = self.gpu_memory();
         let limits = self.limits_for(ram, battery, gpu);
         let busy = self.busy.load(Ordering::Acquire);
+        let (live, idle_range) = self
+            .idle
+            .lock()
+            .unwrap()
+            .as_ref()
+            .map_or((Demand::default(), None), |w| {
+                (w.demand, w.visible_range(self, caller))
+            });
         Resources {
+            idle_range,
             incarnation: self.epoch,
             pool: self.pool,
             logical_threads: thread::available_parallelism().map_or(1, usize::from),
@@ -80,11 +90,15 @@ impl Node {
             device_total: gpu.map(|x| x[1]),
             battery: limits.battery,
             sharing_paused: limits.battery && !limits.share_on_battery,
-            host_available: if busy { 0 } else { limits.host.available(0, 0) },
+            host_available: if busy {
+                0
+            } else {
+                limits.host.available(live.host, 0)
+            },
             device_available: if busy || self.pool.cpu() {
                 0
             } else {
-                limits.device.available(0, 0)
+                limits.device.available(live.device, 0)
             },
             busy,
             queued: self.queue.lock().unwrap().len(),
@@ -94,7 +108,7 @@ impl Node {
 impl Peer {
     pub fn resources(&self, id: &str) -> Result<Resources> {
         if id == self.id() {
-            return Ok(self.node.resources());
+            return Ok(self.node.resources(id));
         }
         let mut p = self.node.dial(id)?;
         p.send(Msg::Resources)?;

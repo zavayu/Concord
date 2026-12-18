@@ -7,7 +7,7 @@ impl Node {
             Msg::Resources => {
                 self.contact(&ctl.peer)?;
                 ensure(self.shared || ctl.peer == self.id, "sharing disabled")?;
-                let reading = self.resources();
+                let reading = self.resources(&ctl.peer);
                 self.contact(&ctl.peer)?;
                 return ctl.send(Msg::ResourceReport(reading));
             }
