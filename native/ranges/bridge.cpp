@@ -11,7 +11,8 @@ struct Session {
     uint64_t generation = 0, sequence = 0, request = 0;
     std::unique_ptr<Stage> stage;
     std::unique_ptr<llama_model, decltype(&llama_model_free)> vocabulary{nullptr, llama_model_free};
-    std::unique_ptr<llama_sampler, decltype(&llama_sampler_free)> sampler{nullptr, llama_sampler_free};
+    std::unique_ptr<llama_sampler, decltype(&llama_sampler_free)> sampler{nullptr,
+                                                                          llama_sampler_free};
     Range span{};
     size_t budget = 1024 * MiB;
     TransferDevice gpu;
@@ -82,9 +83,9 @@ struct Session {
                 vocabulary.reset(llama_model_load_from_file(local_artifact.c_str(), mp));
                 check(bool(vocabulary), "tokenizer load");
             }
-            const int n = llama_tokenize(llama_model_get_vocab(vocabulary.get()),
-                                         static_cast<char *>(data), int(f.bytes), nullptr, 0,
-                                         false, true);
+            const int n =
+                llama_tokenize(llama_model_get_vocab(vocabulary.get()), static_cast<char *>(data),
+                               int(f.bytes), nullptr, 0, false, true);
             std::memset(data, 0, f.bytes);
             check(n < 0 && n >= -65536, "token count");
             f.aux = uint64_t(-n);
@@ -202,8 +203,7 @@ struct Session {
                         tokens.push_back({i, values[i], 0});
                     llama_token_data_array candidates{tokens.data(), tokens.size(), -1, false};
                     llama_sampler_apply(sampler.get(), &candidates);
-                    check(candidates.selected >= 0 &&
-                              size_t(candidates.selected) < candidates.size,
+                    check(candidates.selected >= 0 && size_t(candidates.selected) < candidates.size,
                           "sampling failed");
                     id = candidates.data[candidates.selected].id;
                 }
