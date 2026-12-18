@@ -77,14 +77,17 @@ fn main() -> Result<()> {
     let hybrid = args.len() == 3 && args[2] == "hybrid";
     let capacity = hybrid || (args.len() == 3 && args[2] == "capacity");
     let registry = args.len() == 3 && matches!(args[2].as_str(), "registry" | "lan");
-    let magic = if registry {
+    let competition = args.len() == 3 && args[2] == "competition";
+    let magic = if competition {
+        b"CM6A"
+    } else if registry {
         if args[2] == "lan" { b"CM5L" } else { b"CM5R" }
     } else if hybrid {
         b"CM4H"
     } else {
         b"CM4A"
     };
-    if args.len() != 2 && !capacity && !registry {
+    if args.len() != 2 && !capacity && !registry && !competition {
         return Err("expected role and private desktop endpoint".into());
     }
     let desktop = match args[0].as_str() {
@@ -121,7 +124,9 @@ fn main() -> Result<()> {
     let mut partner = None;
     let peer = Peer::bind_with_setup(
         pools[usize::from(!desktop)],
-        if capacity || (registry && !desktop) {
+        if competition {
+            vec![Artifact::Qwen]
+        } else if capacity || (registry && !desktop) {
             vec![]
         } else {
             vec![Artifact::Qwen, Artifact::Tied]
@@ -169,6 +174,9 @@ fn main() -> Result<()> {
         return registry_check(peer, contact, desktop, args[2] == "lan");
     }
     peer.enroll(contact, &id)?;
+    if competition {
+        peer.reconcile(&["models".into()])?;
+    }
     let start = Instant::now();
     let profile = loop {
         match peer.profile(&id) {
@@ -177,6 +185,9 @@ fn main() -> Result<()> {
             Err(e) => return Err(e),
         }
     };
+    if competition {
+        return paired::run(&peer, &id, desktop, smoke, pools, json!(profile));
+    }
     if capacity {
         println!("Paired. Checking 32B test compatibility.");
         let dir = std::path::Path::new("private/capacity");
@@ -408,3 +419,6 @@ fn registry_check(peer: Peer, contact: Contact, desktop: bool, lan: bool) -> Res
     println!("Passed filtered inventory, unchanged revision and queued remote CPU execution.");
     Ok(())
 }
+
+#[path = "pair/competition.rs"]
+mod paired;

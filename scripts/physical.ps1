@@ -4,10 +4,12 @@ param(
     [string]$Endpoint,
     [switch]$Capacity,
     [switch]$Hybrid,
+    [switch]$Competition,
     [switch]$BuildOnly
 )
 $ErrorActionPreference='Stop'
 if ($Hybrid) { $Capacity = $true }
+if ($Competition -and $Capacity) { throw "Choose one trial mode" }
 Set-Location (Join-Path $PSScriptRoot '..')
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
 $vs = & $vswhere -latest -products '*' -version '[17.0,18.0)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
@@ -85,6 +87,8 @@ if ($Capacity) {
     $helper.WaitForExit()
     if ($helper.ExitCode) { throw 'Capacity trial stopped. Check both consoles and the role reports in private/capacity.' }
     return
+} elseif ($Competition) {
+    & target/release/examples/pair.exe $Role.ToLowerInvariant() $Endpoint.Trim() competition
 } else {
     & target/release/examples/pair.exe $Role.ToLowerInvariant() $Endpoint.Trim()
 }

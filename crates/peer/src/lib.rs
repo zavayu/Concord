@@ -520,6 +520,10 @@ impl Peer {
     pub fn trial(&self, id: &str) -> Option<Trial> {
         self.node.trials.lock().unwrap().get(id).cloned()
     }
+    /// Consume a completed test phase before the next paired trial.
+    pub fn take_trial(&self, id: &str) -> Option<Trial> {
+        self.node.trials.lock().unwrap().remove(id)
+    }
     pub fn span(&self, begin: u8, end: u8) -> Span {
         Span {
             pool: self.node.pool,
