@@ -1,8 +1,9 @@
 # Concord experimental installation
 
-Internal testing only. Project license, redistribution review, dependency
-notices and release signing are pending. Keep this build private.
-No model, user state or credentials are included.
+These unsigned test archives are for private evaluation. Concord's original
+code is licensed under Apache-2.0. See LICENSE, NOTICE and notices/ for
+the terms and dependency inventory. No model, state or credentials are
+included. Use only packages obtained through a trusted channel.
 
 ## Install
 

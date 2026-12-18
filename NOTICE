@@ -1,0 +1,22 @@
+Concord
+Copyright 2026 Concord contributors
+
+Original Concord code is licensed under the Apache License, Version 2.0.
+Third-party materials retain their respective licenses.
+
+Concord uses llama.cpp and ggml from the ggml-org/llama.cpp b13382
+source release under the MIT License. Copyright (c) 2023-2026 The ggml
+authors. Concord modifies the pinned native source for selective loading
+and range execution. See native/ranges/qwen2.patch in the source and
+notices/qwen2.patch in the packages. The upstream license and additional
+native notices are included under notices/llama.cpp-b13382/.
+
+The packaged Rust dependency inventory is in notices/rust.tsv. It also
+covers build dependencies. License and notice texts are under
+notices/rust/<crate-version>/. The asn1-rs-impl 0.2.0 package omits
+repository license files. Copies are supplied from the commit recorded
+in its .cargo_vcs_info.json at
+https://github.com/rusticata/asn1-rs/tree/a20e5f7319c896737ad0f2557037817b91ad854f
+
+Model weights, GPU drivers and system runtimes are supplied separately
+and are subject to their own terms.

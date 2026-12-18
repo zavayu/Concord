@@ -36,4 +36,4 @@ Windows and Linux x86-64 are the initial targets. Keep hardware identifiers conf
 
 This checkout uses an optional Python 3 pre-commit check. On another clone, review `.githooks` and any existing hooks before setting `git config --local core.hooksPath .githooks`. It cannot detect every sensitive value.
 
-Concord is intended for open-source distribution. A project license has yet to be selected. Preserve upstream attribution and resolve licensing before distributing code or binaries.
+Concord's original code is licensed under [Apache-2.0](LICENSE). See [NOTICE](NOTICE) for third-party components. Models are separately licensed and excluded from the archives.

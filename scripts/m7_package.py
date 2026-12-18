@@ -38,13 +38,21 @@ def rust_notices(files, host):
         name = pkg["name"] + "-" + pkg["version"]
         root = Path(pkg["manifest_path"]).parent
         count = 0
-        for path in root.iterdir():
+        for path in root.rglob("*"):
             if (path.is_file() and not path.is_symlink()
-                    and path.name.upper().startswith(("LICENSE", "COPYING", "NOTICE"))):
+                    and path.name.upper().startswith(("LICENSE", "COPYING", "NOTICE", "COPYRIGHT"))):
+                files[f"notices/rust/{name}/{path.relative_to(root).as_posix()}"] = path.read_bytes()
+                count += 1
+        # Some crates publish a subdirectory of a repository and omit the
+        # repository-level license files. Only use version-specific copies.
+        if not count:
+            for path in (ROOT / "notices" / name).glob("LICENSE*"):
                 files[f"notices/rust/{name}/{path.name}"] = path.read_bytes()
                 count += 1
-        report.append((name, pkg["license"] or "see crate", count))
-    files["notices/rust.tsv"] = ("crate\tdeclared license\troot notice files\n" + "".join(
+        if not count or not pkg["license"]:
+            raise RuntimeError(f"Review missing license information for {name}")
+        report.append((name, pkg["license"], count))
+    files["notices/rust.tsv"] = ("crate\tdeclared license\tnotice files\n" + "".join(
         f"{name}\t{license_id}\t{count}\n" for name, license_id, count in sorted(report))).encode()
 
 
@@ -66,6 +74,8 @@ def assemble(vulkan):
     name = "concord" + EXE
     files = {name: (ROOT / "target/bundle-build/release" / name).read_bytes(),
              "README.md": (ROOT / "docs/m7-install.md").read_bytes(),
+             "LICENSE": (ROOT / "LICENSE").read_bytes(),
+             "NOTICE": (ROOT / "NOTICE").read_bytes(),
              "Cargo.lock": (ROOT / "Cargo.lock").read_bytes()}
     workers = {"cpu": "m1"}
     if vulkan:
