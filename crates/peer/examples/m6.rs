@@ -81,7 +81,7 @@ fn main() -> Result<()> {
                             )?;
                             let best = out.decision.winner.unwrap();
                             assert_eq!(best.mode, expected);
-                            let costs = json!({"planning_us":out.planning_us,"phases":out.phases,"predicted_us":best.total_us,"error_us":out.prediction_error_us,
+                            let costs = json!({"planning_us":out.planning_us,"phases":out.phases,"remote_adjustment_us":best.remote_adjustment_us,"predicted_us":best.total_us,"error_us":out.prediction_error_us,
                             "startup_us":best.startup_us,"prefill_us":best.prefill_us,"decode_us":best.decode_us,"network_us":best.network_us,
                             "calibrated":best.calibrated_stages,"visited":out.decision.visited,"candidates":out.decision.candidates,
                             "truncated":out.decision.truncated,"fallbacks":out.fallbacks,"origin_first":best.stages[0].peer==a.id()});

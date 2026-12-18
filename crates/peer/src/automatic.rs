@@ -47,6 +47,11 @@ pub struct AutomaticReport {
     pub previous_failure: Option<Mode>,
     pub session_observations: usize,
 }
+struct RemoteTiming {
+    origin: String,
+    generated: usize,
+    elapsed_us: u64,
+}
 struct Observation {
     id: String,
     epoch: u64,
@@ -59,6 +64,7 @@ struct Observation {
     at: Instant,
     reused: bool,
     cpu_busy: Option<f64>,
+    remote: Option<RemoteTiming>,
     sample: Sample,
 }
 struct Activity {
@@ -111,9 +117,14 @@ impl Scheduler {
         &self,
         id: &str,
         r: &Resources,
-        model: Artifact,
-        rows: usize,
+        req: Request<'_>,
     ) -> HashMap<(u8, u8), Sample> {
+        let Request {
+            artifact: model,
+            rows,
+            ..
+        } = req;
+        let mut recent = Vec::with_capacity(3);
         let mut counts = HashMap::new();
         let mut samples = HashMap::new();
         for v in self.observations.lock().unwrap().iter().rev() {
@@ -137,6 +148,15 @@ impl Scheduler {
             if *n >= 8 {
                 continue;
             }
+            if let Some(t) = &v.remote
+                && recent.len() < 3
+                && t.origin == req.origin
+                && t.generated == req.limit
+                && v.rows == rows
+                && v.at.elapsed() < FRESH
+            {
+                recent.push(t.elapsed_us);
+            }
             let mut s = v.sample;
             s.prefill = s.prefill * rows as u64 / v.rows as u64;
             let avg = samples.entry(key).or_insert(s);
@@ -154,6 +174,13 @@ impl Scheduler {
             avg.load = combine(avg.load, s.load);
             avg.decode_step = combine(avg.decode_step, s.decode_step);
             *n += 1;
+        }
+        // Two corroborating observations avoid reacting to one cold kernel or transient stall.
+        if recent.len() >= 2
+            && let Some(full) = samples.get_mut(&(0, 24))
+        {
+            recent.sort_unstable();
+            full.remote_floor_us = recent[(recent.len() - 1) / 2];
         }
         samples
     }
@@ -187,9 +214,12 @@ impl Scheduler {
         report: &Report,
         choice: &Choice,
         snap: &[Resources],
-        model: Artifact,
-        key: Option<u64>,
+        request: AutoRequest<'_>,
+        origin: &str,
+        callback_us: u128,
     ) {
+        let model = request.artifact;
+        let key = request.session;
         let mut history = self.observations.lock().unwrap();
         for ((span, s), r) in choice.stages.iter().zip(&report.stages).zip(snap) {
             if history.len() == 256 {
@@ -207,7 +237,18 @@ impl Scheduler {
                 at: Instant::now(),
                 reused: s.reused,
                 cpu_busy: r.cpu_busy_percent,
+                remote: (choice.mode == Mode::Remote && s.reused && choice.queue_us == 0).then(
+                    || RemoteTiming {
+                        origin: origin.to_owned(),
+                        generated: report.generated,
+                        elapsed_us: report
+                            .elapsed_us
+                            .saturating_sub(callback_us)
+                            .min(u64::MAX as u128) as u64,
+                    },
+                ),
                 sample: Sample {
+                    remote_floor_us: 0,
                     load: if s.reused {
                         0
                     } else {
@@ -481,6 +522,7 @@ impl Scheduler {
             planning_us += elapsed(planning);
             options.check()?;
             let mut emitted = false;
+            let mut callback_us = 0;
             let result = peer.generate_queued(
                 artifact,
                 choice.stages.clone(),
@@ -489,7 +531,10 @@ impl Scheduler {
                 options,
                 |id, piece| {
                     emitted = true;
-                    emit(id, piece)
+                    let before = Instant::now();
+                    let result = emit(id, piece);
+                    callback_us += before.elapsed().as_micros();
+                    result
                 },
             );
             match result {
@@ -500,7 +545,7 @@ impl Scheduler {
                         .iter()
                         .map(|s| view.readings[&s.peer].clone())
                         .collect();
-                    self.remember(&actual, choice, &inputs, artifact, session);
+                    self.remember(&actual, choice, &inputs, request, peer.id(), callback_us);
                     return Ok(AutomaticReport {
                         completion_us,
                         planning_us,
@@ -565,8 +610,7 @@ impl View {
         failed: Option<&[Span]>,
     ) -> Result<Decision> {
         for m in &mut self.snapshot.machines {
-            m.samples =
-                scheduler.collect_samples(&m.id, &self.readings[&m.id], req.artifact, req.rows);
+            m.samples = scheduler.collect_samples(&m.id, &self.readings[&m.id], req);
         }
         let validate = |spans: &[Span]| -> Result<()> {
             ensure(failed != Some(spans), "failed prior attempt")?;
@@ -613,6 +657,114 @@ impl View {
 mod tests {
     use super::*;
     #[test]
+    fn warm_remote_cost_changes_the_winner_and_expires() -> Result<()> {
+        // Synthetic timings around the two reported laptop-origin controls.
+        // No accelerator or network timing assumptions enter the assertion via a live run.
+        let a = Peer::start(vec![], false)?;
+        let b = Peer::start(vec![], false)?;
+        let model = Artifact::Qwen;
+        let mut r = b.resources(b.id())?;
+        r.pool = Pool::Vulkan;
+        r.idle_range = Some((model, 0, 24));
+        let req = Request {
+            origin: a.id(),
+            artifact: model,
+            rows: 39,
+            limit: 32,
+        };
+        let request = AutoRequest {
+            artifact: model,
+            prompt: "",
+            limit: 32,
+            session: None,
+        };
+        let machine = |p: &Peer, pool| Machine {
+            id: p.id().into(),
+            pool,
+            host: 1 << 30,
+            device: 1 << 30,
+            warm: Some((0, 24)),
+            wait: 0,
+            cpu_busy: 0.,
+            rates: Rates::prior(pool),
+            samples: HashMap::new(),
+        };
+        let mut snapshot = Snapshot {
+            machines: vec![machine(&a, Pool::Cuda), machine(&b, Pool::Vulkan)],
+            links: HashMap::from([(
+                (a.id().into(), b.id().into()),
+                Link {
+                    rtt: 1000,
+                    transfer: 100,
+                },
+            )]),
+        };
+        let scheduler = Scheduler::default();
+        let rank = |v: &mut Snapshot| {
+            v.machines[1].samples = scheduler.collect_samples(b.id(), &r, req);
+            v.rank(req, 1000, |stages| {
+                ensure(stages.len() == 1, "single device recheck")
+            })
+        };
+        let first = rank(&mut snapshot).winner.unwrap();
+        assert_eq!(first.mode, Mode::Remote);
+        let record = |observed| {
+            let report = Report {
+                stages: vec![Stats {
+                    begin: 0,
+                    end: 24,
+                    reused: true,
+                    pool: Pool::Vulkan,
+                    prefill_us: 7_000,
+                    decode_us: 93_000,
+                    ..Default::default()
+                }],
+                prompt_tokens: 39,
+                generated: 32,
+                first_us: 0,
+                control_bytes: 0,
+                init_control_bytes: 0,
+                elapsed_us: observed + 50_000u128,
+            };
+            scheduler.remember(
+                &report,
+                &first,
+                std::slice::from_ref(&r),
+                request,
+                a.id(),
+                50_000,
+            );
+        };
+        record(207_480);
+        record(299_260);
+        assert_eq!(rank(&mut snapshot).winner.unwrap().mode, Mode::Remote);
+        record(310_000);
+        let result = rank(&mut snapshot);
+        assert_eq!(result.winner.unwrap().mode, Mode::Local);
+        let remote = result.runner_up.unwrap();
+        assert_eq!(remote.total_us, 299_260);
+        assert!(remote.remote_adjustment_us > 0);
+        for changed in [
+            Request {
+                origin: "other",
+                ..req
+            },
+            Request { rows: 40, ..req },
+            Request { limit: 31, ..req },
+        ] {
+            assert_eq!(
+                scheduler.collect_samples(b.id(), &r, changed)[&(0, 24)].remote_floor_us,
+                0
+            );
+        }
+        for v in scheduler.observations.lock().unwrap().iter_mut() {
+            v.at -= FRESH;
+        }
+        assert_eq!(rank(&mut snapshot).winner.unwrap().mode, Mode::Remote);
+        Ok(())
+    }
+
+    #[test]
     fn calibration_expires_and_tracks_conditions() -> Result<()> {
         let a = Peer::start(vec![], false)?;
         let mut r = a.resources(a.id())?;
@@ -634,14 +786,27 @@ mod tests {
                 at: Instant::now(),
                 reused: false,
                 cpu_busy: Some(10.),
+                remote: None,
                 sample: Sample {
+                    remote_floor_us: 0,
                     prefill: 390,
                     load: 100,
                     decode_step: 10,
                     deviation: 0,
                 },
             });
-        let samples = |r: &Resources| scheduler.collect_samples(a.id(), r, model, 50);
+        let samples = |r: &Resources| {
+            scheduler.collect_samples(
+                a.id(),
+                r,
+                Request {
+                    origin: a.id(),
+                    artifact: model,
+                    rows: 50,
+                    limit: 32,
+                },
+            )
+        };
         r.cpu_busy_percent = Some(12.);
         assert_eq!(samples(&r)[&(0, 24)].prefill, 500);
         r.cpu_busy_percent = Some(80.);

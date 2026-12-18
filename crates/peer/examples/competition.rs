@@ -82,7 +82,7 @@ fn main() -> Result<()> {
                             if first.peer == cpu.id() { "cv" } else { "vc" }
                         }
                     };
-                    costs = json!({"plan":out.planning_us,"phases":out.phases,"prediction":best.total_us,"error":out.prediction_error_us,"candidates":out.decision.candidates,"calibrated":best.calibrated_stages,"network":best.network_us});
+                    costs = json!({"plan":out.planning_us,"phases":out.phases,"remote_adjustment_us":best.remote_adjustment_us,"prediction":best.total_us,"error":out.prediction_error_us,"candidates":out.decision.candidates,"calibrated":best.calibrated_stages,"network":best.network_us});
                     out.actual
                 } else {
                     let stages = match arm {

@@ -19,6 +19,7 @@ pub struct Choice {
     pub prefill_us: u64,
     pub decode_us: u64,
     pub network_us: u64,
+    pub remote_adjustment_us: u64,
     pub total_us: u64,
     pub uncertainty_us: u64,
     pub activation_bytes: u64,
@@ -61,6 +62,7 @@ impl Decision {
 /// Phase measurements for this exact range and request shape.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Sample {
+    pub remote_floor_us: u64,
     pub load: u64,
     pub prefill: u64,
     pub decode_step: u64,
@@ -242,6 +244,7 @@ impl<F: Fn(&[Span]) -> Result<()>> Search<'_, F> {
         let mut step_rtt = 0;
         let mut network = 0;
         let mut calibrated = 0;
+        let mut remote_floor_us = 0;
         let mut error = 0;
         let mut bytes = 0;
         let mode = if self.path.len() > 1 {
@@ -278,6 +281,9 @@ impl<F: Fn(&[Span]) -> Result<()>> Search<'_, F> {
             let step = scale(rates.decode) * (8192 + rows + steps / 2) / 8192 + 40;
             let (load, p, d) = if let Some(sample) = m.samples.get(&key) {
                 calibrated += 1;
+                if mode == Mode::Remote && warm {
+                    remote_floor_us = sample.remote_floor_us;
+                }
                 error += sample.deviation;
                 (
                     if sample.load == 0 { cold } else { sample.load },
@@ -323,7 +329,10 @@ impl<F: Fn(&[Span]) -> Result<()>> Search<'_, F> {
             }
         }
         network += control + step_rtt * (calls + 3);
-        let total = wait + setup + prefill + decode + network;
+        let execution = setup + prefill + decode + network;
+        // The measured path already includes compute and transport. Correct only the shortfall.
+        let remote_adjustment_us = remote_floor_us.saturating_sub(execution);
+        let total = wait.saturating_add(execution.max(remote_floor_us));
         Some(Choice {
             stages: self.path.clone(),
             mode,
@@ -332,6 +341,7 @@ impl<F: Fn(&[Span]) -> Result<()>> Search<'_, F> {
             prefill_us: prefill,
             decode_us: decode,
             network_us: network,
+            remote_adjustment_us,
             total_us: total,
             activation_bytes: bytes,
             uncertainty_us: error + network / 4 + wait / 2,
