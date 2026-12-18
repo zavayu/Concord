@@ -79,14 +79,15 @@ impl Node {
         let gpu = self.gpu_memory();
         let limits = self.limits_for(ram, battery, gpu);
         let busy = self.busy.load(Ordering::Acquire);
-        let (live, idle_range) = self
+        // Prepare takes the exclusive slot and drops an incompatible idle
+        // worker before admission. Its policy allowance is reusable. Never
+        // add estimated bytes to observed physical free memory.
+        let idle_range = self
             .idle
             .lock()
             .unwrap()
             .as_ref()
-            .map_or((Demand::default(), None), |w| {
-                (w.demand, w.visible_range(self, caller))
-            });
+            .and_then(|w| w.visible_range(self, caller));
         Resources {
             idle_range,
             incarnation: self.epoch,
@@ -101,15 +102,11 @@ impl Node {
             sharing_paused: limits.battery && !limits.share_on_battery,
             host_cap: limits.host.cap,
             device_cap: limits.device.cap,
-            host_available: if busy {
-                0
-            } else {
-                limits.host.available(live.host, 0)
-            },
+            host_available: if busy { 0 } else { limits.host.available(0, 0) },
             device_available: if busy || self.pool.cpu() {
                 0
             } else {
-                limits.device.available(live.device, 0)
+                limits.device.available(0, 0)
             },
             busy,
             queued: self.queue.lock().unwrap().len(),

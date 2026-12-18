@@ -105,9 +105,6 @@ def trial(desktop, cpu=False):
         cli("init", "--models", str(ROOT / "models"), "--port", str(port),
             "--peer", f"{sock.getsockname()[0]}:0")
         pool = "Cpu" if cpu else ("Vulkan" if desktop else "Cuda")
-        # Leave room for the previous coordinator's retained range.
-        for field in ("host_mib", "device_mib"):
-            cli("config", "set", field, "2048")
         cli("config", "set", "pool", pool)
         with subprocess.Popen(cmd + ["serve"], stdin=subprocess.DEVNULL) as process:
             try:

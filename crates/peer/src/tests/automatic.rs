@@ -146,3 +146,26 @@ fn contention_waits_and_honors_deadline() -> Result<()> {
         Ok(())
     })
 }
+
+#[test]
+#[ignore = "requires the CPU worker and pinned model"]
+fn idle_range_from_another_owner_can_be_replaced() -> Result<()> {
+    let (a, b) = setup()?;
+    let scheduler = Scheduler::default();
+    let mut opts = options();
+    opts.mode = Some(Mode::Local);
+    scheduler.generate(&b, request(), &opts, |_, _| Ok(()))?;
+    let live = b.pool_status().live.host;
+    assert!(live > 512 << 20);
+    let view = a.resources(b.id())?;
+    assert!(view.idle_range.is_none());
+    assert!(view.host_available >= live);
+    let mut remote = options();
+    remote.mode = Some(Mode::Remote);
+    let report = scheduler.generate(&a, request(), &remote, |_, _| Ok(()))?;
+    assert!(!report.actual.stages[0].reused);
+    assert!(a.resources(b.id())?.idle_range.is_some());
+    b.retain_for(Duration::ZERO);
+    assert_eq!(b.pool_status().live.host, 0);
+    Ok(())
+}
