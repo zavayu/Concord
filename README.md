@@ -2,7 +2,7 @@
 
 Concord is a distributed inference engine for running a chosen language model across trusted computers. The client connects to its own machine. Concord decides whether to use local hardware, another computer, or a layer split across several peers.
 
-**Status · M6 implementation complete, M4 capacity open.** Concord runs Qwen CPU, desktop Vulkan and laptop CUDA stages. Laptop AC and battery checks passed. Independent workers exchange activations over authenticated connections. Small-model Vulkan/CUDA decoding passed in both orders at qualified cuts. The 32B model passed on the physical pair with both CPUs and desktop Vulkan. The tested 32B CUDA placements failed numerical checks. The automatic planner runs local, remote and split requests. Both physical coordinators met the cold performance target. Laptop-origin warm requests were 16.9% slower than the fastest manual control. Combined capacity and the public API and CLI remain open.
+**Status · Experimental M7 service, M6 complete, M4 capacity open.** Concord runs Qwen CPU, desktop Vulkan and laptop CUDA stages. Laptop AC and battery checks passed. Independent workers exchange activations over authenticated connections. Small-model Vulkan/CUDA decoding passed in both orders at qualified cuts. The 32B model passed on the physical pair with both CPUs and desktop Vulkan. The tested 32B CUDA placements failed numerical checks. The automatic planner runs local, remote and split requests. Both physical coordinators met the cold performance target. Laptop-origin warm requests were 16.9% slower than the fastest manual control. The [M7 source build](docs/m7.md) serves text chat and CLI administration on loopback. Physical service validation, packaging and combined capacity remain open.
 
 ## Start here
 
@@ -19,6 +19,7 @@ Concord is a distributed inference engine for running a chosen language model ac
 | [M4 two-machine test](docs/m4-physical.md) | Pair the desktop and laptop and test both GPU orders |
 | [M5 registry and admission](docs/m5.md) | Exercise filtered inventory, LAN discovery, leases and the FIFO queue |
 | [M6 automatic placement](docs/m6.md) | Run the scheduler and compare manual and automatic CPU requests |
+| [M7 service and CLI](docs/m7.md) | Build the daemon, configure peers and run the OpenAI client checks |
 | [Backend decision](docs/m0-backend.md) | Review dependency pins, operator scope and selective-loading patch points |
 | [Engineering specification](docs/specification.md) | Understand scope, invariants, placement, resource policy and interfaces |
 | [Runtime and peer contracts](docs/contracts.md) | Implement interoperable workers, leases, tensor transport and recovery |

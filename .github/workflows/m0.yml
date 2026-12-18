@@ -50,3 +50,8 @@ jobs:
       - run: cargo test --release --locked -p concord-peer --lib -- --ignored --test-threads=1
       - run: cargo run --release --locked -p concord-peer
       - run: cargo run --release --locked -p concord-peer --example isolated
+      - name: Exercise the OpenAI client on two CPU peers
+        run: |
+          cargo build --release --locked -p concord
+          python -m pip install --only-binary=:all: openai==3.73.0
+          python scripts/m7_sdk.py

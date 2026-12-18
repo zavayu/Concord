@@ -1,6 +1,6 @@
 # Runtime and peer contracts
 
-Revision 0.1 · Proposed implementation contracts for the [specification](specification.md). Field names, port and timings may change during validation. Version incompatible changes explicitly. None of these commands are installed yet.
+Revision 0.1 · Proposed implementation contracts for the [specification](specification.md). Field names, port and timings may change during validation. Version incompatible changes explicitly. See the [M7 source build](m7.md) for the implemented subset and current limits.
 
 ## 1. Local service
 
