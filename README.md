@@ -2,7 +2,7 @@
 
 Concord is a distributed inference engine for running a chosen language model across trusted computers. The client connects to its own machine. Concord decides whether to use local hardware, another computer, or a layer split across several peers.
 
-**Status · M5 physical LAN check passed, M4 capacity open.** Concord runs Qwen CPU, desktop Vulkan and laptop CUDA stages. Laptop AC and battery checks passed. Independent workers exchange activations over authenticated connections. Small-model Vulkan/CUDA decoding passed in both orders at qualified cuts. The 32B model passed on the physical pair with both CPUs and desktop Vulkan. The tested 32B CUDA placements failed numerical checks. Combined capacity, automatic placement and the public API and CLI remain open.
+**Status · M5 peer library complete, M4 capacity open.** Concord runs Qwen CPU, desktop Vulkan and laptop CUDA stages. Laptop AC and battery checks passed. Independent workers exchange activations over authenticated connections. Small-model Vulkan/CUDA decoding passed in both orders at qualified cuts. The 32B model passed on the physical pair with both CPUs and desktop Vulkan. The tested 32B CUDA placements failed numerical checks. Combined capacity, automatic placement and the public API and CLI remain open.
 
 ## Start here
 
@@ -26,7 +26,7 @@ Concord is a distributed inference engine for running a chosen language model ac
 
 The specification governs product behavior. The contracts refine it. The plan tracks delivery. Change these together when a decision changes. Historical documents describe only their tagged revision.
 
-**Next engineering task** — Validate [M5](docs/m5.md) over a private overlay with discovery disabled. The laptop verified LAN discovery, filtered inventory and queued desktop CPU execution. The [kernel investigation](docs/m4-drift.md) is closed. M4 still needs a qualifying two-GPU 32B route and a larger model that fits only when at least two peers contribute memory.
+**Next engineering task** — Begin M6 automatic placement using [M5 resource observations and reservations](docs/m5.md). The [kernel investigation](docs/m4-drift.md) is closed. M4 still needs a qualifying two-GPU 32B route and a larger model that fits only when at least two peers contribute memory.
 
 ## Contributing
 

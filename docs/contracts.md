@@ -72,7 +72,7 @@ The coordinator and each executor must be paired. Direct activation links additi
 
 ## 3. Control and execution state
 
-The [M3 loopback protocol](m3.md) introduced enrollment, mutual TLS and direct tensor channels. M4 added private routes and placement-specific GPU qualification. The [M5 checkpoint](m5.md) uses wire v2 for conditional inventory, prepare, commit and independent renewals. Identity is ephemeral. The current owner holds one exclusive generation slot. The contracts below include further work on persistent identities, incremental inventory and production deployment.
+The [M3 loopback protocol](m3.md) introduced enrollment, mutual TLS and direct tensor channels. M4 added private routes and placement-specific GPU qualification. The [M5 implementation](m5.md) uses wire v3 for filtered inventory deltas, resource queries, prepare, commit and independent renewals. Persistent peers store their identity, pins and model rules. The acceptance harnesses remain ephemeral. An owner holds one exclusive generation slot. Heartbeat policy and further production deployment details below are targets for the daemon.
 
 Use a versioned, length-bounded schema. Envelope fields include protocol major/minor, peer incarnation, request ID, attempt, plan digest, message kind and sequence. Reject unknown required features before admission. Authenticate using the connection identity. Never rely solely on a node ID in the payload.
 
