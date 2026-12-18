@@ -27,7 +27,7 @@ Concord is a distributed inference engine for running a chosen language model ac
 
 The specification governs product behavior. The contracts refine it. The plan tracks delivery. Change these together when a decision changes. Historical documents describe only their tagged revision.
 
-**Next engineering task** — Verify [M6 planning overhead](docs/m6.md#changes-after-the-physical-run) on the physical GPU pair after combining telemetry requests. The [kernel investigation](docs/m4-drift.md) is closed. M4 still needs a qualifying two-GPU 32B route and a larger model that fits only when at least two peers contribute memory.
+**Next engineering task** — Reduce the [warm inspection delay](docs/m6.md#physical-recheck-at-d375cb5) measured on the physical GPU pair. The [kernel investigation](docs/m4-drift.md) is closed. M4 still needs a qualifying two-GPU 32B route and a larger model that fits only when at least two peers contribute memory.
 
 ## Contributing
 
