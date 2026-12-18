@@ -119,6 +119,14 @@ pub struct ParkedWorker(Session);
 // The last exchange has completed and ownership moves exclusively on resume.
 unsafe impl Send for ParkedWorker {}
 impl ParkedWorker {
+    /// Vocabulary lookup only. No forward pass or KV mutation.
+    pub fn chat_length(&mut self, prompt: &str) -> io::Result<usize> {
+        if !self.0.span.is_some_and(|(begin, _)| begin == 0) {
+            return Err(bad("missing embeddings"));
+        }
+        Ok(self.0.chat(prompt)?.len())
+    }
+
     pub fn resume(self) -> Session {
         self.0
     }

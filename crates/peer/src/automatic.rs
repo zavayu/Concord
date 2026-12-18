@@ -33,6 +33,7 @@ pub struct AutomaticReport {
     pub prediction_error_us: i128,
     pub tokenizer: String,
     pub fallbacks: usize,
+    pub previous_failure: Option<Mode>,
     pub session_observations: usize,
 }
 struct Observation {
@@ -349,6 +350,7 @@ impl Scheduler {
         let mut tokenizer = String::new();
         let mut failed: Option<Vec<Span>> = None;
         let mut planning_us = 0;
+        let mut previous_failure = None;
         for attempt in 0..2 {
             let planning = Instant::now();
             let mut view = self.discover(peer, artifact, options)?;
@@ -360,10 +362,15 @@ impl Scheduler {
             };
             if count.is_none() {
                 let initial = view.choose(peer, self, req, None)?;
-                tokenizer = if view.readings.contains_key(peer.id()) {
+                let first = initial.winner.unwrap().stages.remove(0);
+                tokenizer = if view
+                    .readings
+                    .get(peer.id())
+                    .is_some_and(|r| r.host_available >= 128 << 20)
+                {
                     peer.id().to_owned()
                 } else {
-                    initial.winner.unwrap().stages[0].peer.clone()
+                    first.peer
                 };
                 let n = if tokenizer == peer.id() {
                     peer.node.count_prompt(peer.id(), artifact, prompt)?
@@ -418,9 +425,11 @@ impl Scheduler {
                         decision,
                         actual,
                         fallbacks: attempt,
+                        previous_failure,
                     });
                 }
                 Err(e) if attempt == 0 && !emitted && e.downcast_ref::<QueueError>().is_none() => {
+                    previous_failure = Some(choice.mode);
                     failed = Some(choice.stages.clone());
                     self.links.lock().unwrap().clear();
                 }

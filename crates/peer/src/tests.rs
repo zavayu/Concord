@@ -341,3 +341,50 @@ fn capacity_rows_are_bound_to_model() {
 }
 mod admission;
 mod registry;
+
+#[test]
+#[ignore = "requires rebuilt worker and pinned model"]
+fn automatic_remote_only_session() -> Result<()> {
+    let (a, b) = peers()?;
+    b.reconcile(&[std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../models")])?;
+    b.retain_for(Duration::from_secs(60));
+    let scheduler = Scheduler::default();
+    let opts = QueueOptions::until(Instant::now() + Duration::from_secs(40));
+    let request = |limit| AutoRequest {
+        artifact: Artifact::Qwen,
+        prompt: "Hello",
+        limit,
+        session: Some(7),
+    };
+    let mut tokens = Vec::new();
+    for i in 0..3 {
+        let r = scheduler.generate(&a, request(if i == 2 { 3 } else { 1 }), &opts, |id, _| {
+            tokens.push(id);
+            Ok(())
+        })?;
+        assert_eq!(r.tokenizer, b.id());
+        assert_eq!(r.session_observations, i);
+        assert_eq!(r.predicted_tokens, 1);
+        assert_eq!(r.actual.stages[0].reused, i != 0);
+        assert_eq!(r.decision.winner.unwrap().mode, Mode::Remote);
+    }
+    assert_eq!(tokens.len(), 5);
+    assert_eq!(tokens[..3], [tokens[0]; 3]);
+    let mut calls = 0;
+    assert!(
+        scheduler
+            .generate(&a, request(3), &opts, |_, _| {
+                calls += 1;
+                Err("stop".into())
+            })
+            .is_err()
+    );
+    assert_eq!(calls, 1);
+    b.revoke(a.id())?;
+    assert!(
+        scheduler
+            .generate(&a, request(1), &opts, |_, _| panic!())
+            .is_err()
+    );
+    Ok(())
+}

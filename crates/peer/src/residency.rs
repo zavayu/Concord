@@ -25,11 +25,7 @@ impl Peer {
 }
 impl Warm {
     pub(super) fn visible_range(&self, node: &Node, caller: &str) -> Option<(Artifact, u8, u8)> {
-        ((caller == self.owner || caller == node.id) && self.valid(node)).then_some((
-            self.artifact,
-            self.begin,
-            self.end,
-        ))
+        (caller == self.owner && self.valid(node)).then_some((self.artifact, self.begin, self.end))
     }
     fn valid(&self, node: &Node) -> bool {
         self.since.elapsed() < *node.retention.lock().unwrap()
@@ -40,6 +36,29 @@ impl Warm {
     }
 }
 impl Node {
+    pub(super) fn warm_count(
+        &self,
+        caller: &str,
+        model: Artifact,
+        text: &str,
+    ) -> Result<Option<usize>> {
+        let mut slot = self.idle.lock().unwrap();
+        if let Some(w) = slot.as_mut()
+            && w.owner == caller
+            && w.artifact == model
+            && w.begin == 0
+            && w.valid(self)
+        {
+            return match w.worker.chat_length(text) {
+                Ok(n) => Ok(Some(n)),
+                Err(e) => {
+                    slot.take();
+                    Err(e.into())
+                }
+            };
+        }
+        Ok(None)
+    }
     pub(super) fn take_idle(&self, plan: &Plan, span: &Span) -> Option<Warm> {
         self.idle.lock().unwrap().take().filter(|w| {
             w.owner == plan.origin

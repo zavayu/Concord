@@ -14,6 +14,7 @@ fn budget(peer: &Peer, cap: u64) -> Result<()> {
     peer.configure_limits(limits)
 }
 fn main() -> Result<()> {
+    let session = std::env::args().skip(1).any(|a| a == "--session");
     let a = Peer::start(vec![Artifact::Qwen], true)?;
     let b = Peer::start(vec![Artifact::Qwen], true)?;
     pair(&a, &b)?;
@@ -36,7 +37,13 @@ fn main() -> Result<()> {
     ] {
         budget(&a, caps[0])?;
         budget(&b, caps[1])?;
+        for p in peers {
+            p.evict_idle()
+        }
         for warm in [false, true] {
+            if session && !warm {
+                continue;
+            }
             let mut order = [false, true];
             let trials = if warm { 10 } else { 3 };
             let sched = Scheduler::default();
@@ -46,8 +53,13 @@ fn main() -> Result<()> {
                     order.reverse()
                 }
                 for automatic in order {
-                    for p in peers {
-                        p.evict_idle()
+                    if session && !automatic {
+                        continue;
+                    }
+                    if !session {
+                        for p in peers {
+                            p.evict_idle()
+                        }
                     }
                     let run = || -> Result<(Report, Vec<i32>, serde_json::Value)> {
                         let mut ids = Vec::new();
@@ -80,7 +92,7 @@ fn main() -> Result<()> {
                             Ok((report, ids, serde_json::Value::Null))
                         }
                     };
-                    if warm {
+                    if warm && (!session || round == 0) {
                         run()?;
                     }
                     let start = Instant::now();

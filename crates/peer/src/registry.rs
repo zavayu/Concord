@@ -535,10 +535,15 @@ impl Node {
         let _single = self.counting.try_lock().map_err(|_| "tokenizer busy")?;
         let pinned = open(&entry.root, &entry.path)?;
         ensure(stamp(&pinned)? == entry.stamp, "changed tokenizer")?;
-        let mut session = Session::worker()?;
-        session.local_artifact(&entry.path)?;
-        let n = session.count_chat(text)?;
-        session.shutdown()?;
+        let n = if let Some(n) = self.warm_count(caller, artifact, text)? {
+            n
+        } else {
+            let mut session = Session::worker()?;
+            session.local_artifact(&entry.path)?;
+            let n = session.count_chat(text)?;
+            session.shutdown()?;
+            n
+        };
         self.contact(caller)?;
         ensure(
             self.resolve(artifact, caller)?.as_ref() == Some(&entry)
