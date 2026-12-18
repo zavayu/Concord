@@ -55,3 +55,5 @@ jobs:
           cargo build --release --locked -p concord
           python -m pip install --only-binary=:all: openai==3.73.0
           python scripts/m7_sdk.py
+          python scripts/m7_package.py
+          python -c "import pathlib, subprocess, sys; archive, = pathlib.Path('target/packages').glob('*-cpu.zip'); subprocess.run([sys.executable, 'scripts/m7_install_test.py', str(archive)], check=True)"

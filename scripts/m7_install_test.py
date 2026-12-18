@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 import zipfile
 
 
@@ -34,8 +35,22 @@ def check(archive, vulkan):
         command = [sys.executable, str(Path(__file__).resolve().with_name("m7_sdk.py"))]
         if vulkan:
             command.append("--vulkan")
-        subprocess.run(command, cwd=root, check=True,
-                       env=dict(os.environ, CONCORD_TEST_BIN=str(binary)))
+        try:
+            subprocess.run(command, cwd=root, check=True,
+                           env=dict(os.environ, CONCORD_TEST_BIN=str(binary)))
+        finally:
+            # Windows releases mapped images asynchronously after job teardown.
+            if os.name == "nt":
+                deadline = time.monotonic() + 10
+                for path in install.glob("workers/*/*"):
+                    while True:
+                        try:
+                            path.unlink()
+                            break
+                        except PermissionError:
+                            if time.monotonic() >= deadline:
+                                raise
+                            time.sleep(0.1)
 
 
 if __name__ == "__main__":

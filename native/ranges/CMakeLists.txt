@@ -1,6 +1,15 @@
 cmake_minimum_required(VERSION 3.24)
 project(concord_ranges LANGUAGES C CXX)
 include(FetchContent)
+# Release workers should never put the user's checkout in __FILE__.
+get_filename_component(concord_root "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
+if(MSVC AND MSVC_VERSION GREATER_EQUAL 1930)
+    string(REPLACE "/" "\\" windows_root "${concord_root}")
+    add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:/experimental:deterministic>"
+                        "$<$<COMPILE_LANGUAGE:C,CXX>:/pathmap:${windows_root}=concord>")
+elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang" AND NOT MSVC)
+    add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:-ffile-prefix-map=${concord_root}=concord>")
+endif()
 find_package(Git REQUIRED)
 set(BUILD_SHARED_LIBS OFF)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)

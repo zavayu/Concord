@@ -282,6 +282,9 @@ impl Node {
         let result = match self.resolve(artifact, caller)? {
             Some(entry) => entry.load(pool, begin, end)?,
             None => {
+                if cfg!(feature = "bundle") {
+                    return Err("bundled services require a registered artifact".into());
+                }
                 let root = Path::new(env!("CARGO_MANIFEST_DIR"))
                     .join("../../models")
                     .canonicalize()?;

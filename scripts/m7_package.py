@@ -54,8 +54,15 @@ def assemble(vulkan):
         ["rustc", "-vV"], text=True).splitlines() if line.startswith("host:"))
     if host not in ("x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu"):
         raise RuntimeError("Unsupported build host")
+    # Encoded flags preserve spaces in user profile and checkout paths.
+    env = os.environ.copy()
+    flags = [f"--remap-path-prefix={Path.home()}=/user",
+             f"--remap-path-prefix={ROOT}=/concord"]
+    if "CARGO_HOME" in env:
+        flags.append(f"--remap-path-prefix={env['CARGO_HOME']}=/cargo")
+    env["CARGO_ENCODED_RUSTFLAGS"] = "\x1f".join(flags)
     subprocess.run(["cargo", "build", "--release", "--locked", "-p", "concord",
-                    "--features", "bundle", "--target-dir", "target/bundle-build"], check=True)
+                    "--features", "bundle", "--target-dir", "target/bundle-build", "-j", "5"], check=True, env=env)
     name = "concord" + EXE
     files = {name: (ROOT / "target/bundle-build/release" / name).read_bytes(),
              "README.md": (ROOT / "docs/m7-install.md").read_bytes(),
@@ -74,6 +81,10 @@ def assemble(vulkan):
         files["notices/llama.cpp-b13382/" + path.name] = path.read_bytes()
     files["notices/qwen2.patch"] = patch.read_bytes()
     rust_notices(files, host)
+    for filename, data in files.items():
+        for root in (Path.home(), ROOT):
+            if any(str(root).lower().encode(enc) in data.lower() for enc in ("utf8", "utf-16le")):
+                raise RuntimeError(f"Build path found in {filename}. Rebuild native workers.")
     files["SHA256SUMS"] = "".join(
         f"{digest(data)}  {path}\n" for path, data in sorted(files.items())).encode()
     output = ROOT / "target/packages" / f"concord-experimental-{host}-{'-'.join(workers)}.zip"
