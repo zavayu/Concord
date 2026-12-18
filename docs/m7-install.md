@@ -53,6 +53,26 @@ recent finished traces are retained. The client-key command writes a
 secret to stdout. Capture it directly in an application for bearer
 authentication. Never paste it into command arguments or shared logs.
 
+## Example settings
+
+The default CPU configuration allows 1024 MiB each of host and device
+memory, retains idle ranges for 120 seconds and uses HTTP port 8080.
+For a shared workstation with a different local port and shorter retention,
+stop the daemon and run these commands in the same state directory.
+
+```sh
+./concord config set port 8181
+./concord config set host_mib 1024
+./concord config set retain_secs 30
+./concord config show
+./concord serve
+```
+
+Use the new port in your SDK base URL. For a Windows Vulkan bundle set
+`pool` to `Vulkan` and `device_mib` to the local allowance before serving.
+Each daemon advertises one pool. Keep the CPU worker installed for
+tokenization and reference checks. A zero retention time disables reuse.
+
 ## Pair
 
 1. Stop the daemon with Ctrl+C. Set a fixed private interface and TCP port
