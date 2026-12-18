@@ -126,6 +126,7 @@ enum Settings {
 enum Peers {
     List,
     Discover,
+    Qualify { id: String },
     Export,
     Pair { fingerprint: String },
     Revoke { id: String },
@@ -253,6 +254,7 @@ fn main() -> Result<()> {
         )?,
         Command::Peers(op) => admin(match op {
             Peers::List => json!({"op":"list"}),
+            Peers::Qualify { id } => json!({"op":"qualify","id":id}),
             Peers::Discover => json!({"op":"discover"}),
             Peers::Export => json!({"op":"export"}),
             Peers::Pair { fingerprint } => {

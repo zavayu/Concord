@@ -149,6 +149,26 @@ fn operate(a: &App, v: Value) -> Result<Value> {
             Contact::import(serde_json::from_value(v["contact"].clone())?)?,
             field("fingerprint")?,
         )?,
+        "qualify" => {
+            let id = field("id")?;
+            if a.cfg.pool != Pool::Vulkan || p.resources(id)?.pool != Pool::Cuda {
+                return Err("requires a Vulkan coordinator and a CUDA peer".into());
+            }
+            let mut checks = Vec::new();
+            for (first, case, cut) in [
+                (true, Case::Ocean, 14),
+                (false, Case::Ocean, 12),
+                (false, Case::Long, 12),
+            ] {
+                let result = p.qualify(id, Pool::Cuda, first, case, cut)?;
+                let accepted = result.accepted;
+                checks.push(result);
+                if !accepted {
+                    break;
+                }
+            }
+            return Ok(json!(checks));
+        }
         "revoke" => p.revoke(field("id")?)?,
         "scan" => {
             p.reconcile(&a.cfg.roots)?;

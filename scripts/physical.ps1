@@ -6,6 +6,7 @@ param(
     [switch]$Hybrid,
     [switch]$Competition,
     [switch]$Recheck,
+    [switch]$Service,
     [switch]$BuildOnly
 )
 $ErrorActionPreference='Stop'
@@ -43,6 +44,22 @@ foreach ($tree in 'm1',$gpu) {
     $env:CONCORD_TREE=$tree
     & cmd.exe /d /c 'call "%CONCORD_VCVARS%" >nul && "%CONCORD_CMAKE%" --build target/%CONCORD_TREE% --target concord-worker --parallel 4'
     if ($LASTEXITCODE) { throw "Worker rebuild failed for $tree" }
+}
+if ($Service) {
+    cargo build --locked --release -p concord
+    if ($LASTEXITCODE) { throw 'Service build failed' }
+    if ($BuildOnly) { return }
+    if ($Role -eq 'desktop') {
+        if (!$Endpoint) {
+            $ips=@(Get-NetIPConfiguration | Where-Object IPv4DefaultGateway | ForEach-Object { $_.IPv4Address.IPAddress })
+            if ($ips.Count -ne 1) { throw 'Use -Endpoint with the desired private IPv4 address' }
+            $Endpoint=$ips[0]
+        }
+        $env:CONCORD_TRIAL_IP=$Endpoint
+    }
+    & python -u scripts/m7_pair.py $Role.ToLowerInvariant()
+    if ($LASTEXITCODE) { throw 'M7 service check stopped. Check both consoles.' }
+    return
 }
 cargo build --locked --release -p concord-peer --example pair
 if ($LASTEXITCODE) { throw 'Peer build failed' }
