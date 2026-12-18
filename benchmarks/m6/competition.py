@@ -55,7 +55,7 @@ def audit(path):
                     assert 0 <= row["wall"] - c["plan"] - c["prediction"] - c["error"]
         auto = [r for r in group if r["arm"] == "auto"]
         plan = median(r["costs"]["plan"] for r in auto)
-        if recheck:
+        if recheck or any("phases" in r["costs"] for r in auto):
             phases = [r["costs"]["phases"] for r in auto]
             for r, parts in zip(auto, phases):
                 assert sum(parts.values()) <= r["costs"]["plan"]

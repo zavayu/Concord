@@ -89,6 +89,14 @@ if ($Capacity) {
     if ($helper.ExitCode) { throw 'Capacity trial stopped. Check both consoles and the role reports in private/capacity.' }
     return
 } elseif ($Recheck) {
+    $kind = 'physical'
+    $address = [System.Net.IPAddress]::Parse(($Endpoint.Trim() -replace ':\d+$','').Trim('[',']'))
+    if ([System.Net.IPAddress]::IsLoopback($address)) { $kind = 'loopback' }
+    $report = "private/cross/m6-$($Role.ToLowerInvariant())-$kind-recheck.jsonl"
+    if (Test-Path -LiteralPath $report) {
+        $backup = "$report.$(Get-Date -Format yyyyMMdd-HHmmss-fff).bak"
+        [System.IO.File]::Copy((Resolve-Path -LiteralPath $report).Path, (Join-Path (Get-Location).Path $backup))
+    }
     & target/release/examples/pair.exe $Role.ToLowerInvariant() $Endpoint.Trim() recheck
 } elseif ($Competition) {
     & target/release/examples/pair.exe $Role.ToLowerInvariant() $Endpoint.Trim() competition
@@ -96,3 +104,8 @@ if ($Capacity) {
     & target/release/examples/pair.exe $Role.ToLowerInvariant() $Endpoint.Trim()
 }
 if ($LASTEXITCODE) { throw 'Physical test did not complete. Check both consoles.' }
+
+if ($Recheck -and (Get-Command python -ErrorAction SilentlyContinue)) {
+    & python benchmarks/m6/competition.py $report
+    if ($LASTEXITCODE) { throw "Recheck finished but report validation failed. Inspect $report." }
+}
