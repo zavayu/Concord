@@ -7,9 +7,11 @@ param(
     [switch]$Competition,
     [switch]$Recheck,
     [switch]$Service,
+    [switch]$Sdk,
     [switch]$BuildOnly
 )
 $ErrorActionPreference='Stop'
+if ($Sdk) { $Service = $true }
 if ($Hybrid) { $Capacity = $true }
 if (($Competition -and $Capacity) -or ($Recheck -and ($Competition -or $Capacity))) { throw "Choose one trial mode" }
 Set-Location (Join-Path $PSScriptRoot '..')
@@ -57,7 +59,18 @@ if ($Service) {
         }
         $env:CONCORD_TRIAL_IP=$Endpoint
     }
-    & python -u scripts/m7_pair.py $Role.ToLowerInvariant()
+    if ($Sdk) {
+        $sdkPython = 'private/m7-sdk/Scripts/python.exe'
+        if (!(Test-Path -LiteralPath $sdkPython)) {
+            & python -m venv private/m7-sdk
+            if ($LASTEXITCODE) { throw 'Unable to create SDK environment' }
+        }
+        & $sdkPython -m pip install --only-binary=:all: --disable-pip-version-check --quiet openai==3.73.0
+        if ($LASTEXITCODE) { throw 'SDK installation failed' }
+        & $sdkPython -u scripts/m7_pair.py $Role.ToLowerInvariant() --sdk
+    } else {
+        & python -u scripts/m7_pair.py $Role.ToLowerInvariant()
+    }
     if ($LASTEXITCODE) { throw 'M7 service check stopped. Check both consoles.' }
     return
 }
@@ -79,7 +92,8 @@ if ($Capacity) {
     if ($Role -eq 'desktop' -and !(Test-Path private/capacity/reference.bin)) { throw 'Missing full-graph capacity reference' }
     $minFree = if ($Role -eq 'desktop') { 13200 } else { 7328 }
     $mode = 'capacity'
-    if ($Hybrid) {
+    if ($Sdk) { $Service = $true }
+if ($Hybrid) {
         $mode = 'hybrid'
         $minFree = if ($Role -eq 'desktop') { 11776 } else { 3072 }
         $minRam = if ($Role -eq 'desktop') { 10240 } else { 3072 }

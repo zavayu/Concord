@@ -25,10 +25,10 @@ class Node:
         with socket.socket() as sock:
             sock.bind((HOST, 0))
             port = sock.getsockname()[1]
+            with socket.socket() as peer_sock:
+                peer_sock.bind((HOST, 0))
+                peer = f"{HOST}:{peer_sock.getsockname()[1]}"
         self.url = f"http://{HOST}:{port}"
-        with socket.socket() as sock:
-            sock.bind((HOST, 0))
-            peer = f"{HOST}:{sock.getsockname()[1]}"
         self.cli("init", "--models", str(ROOT / "models"), "--port", str(port), "--peer", peer)
         self.cli("config", "set", "pool", pool)
         self.cli("config", "set", "host_mib", str(budget))

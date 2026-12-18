@@ -46,15 +46,16 @@ def read(sock, length):
     return bytes(data)
 
 
-def exchange(sock, own, desktop):
+def exchange(sock, own, desktop, sdk):
+    magic = b"CM7S" if sdk else b"CM70"
     ip = endpoint(sock.getpeername()[0])[0]
     addr, cert = own["contact"]
     port = int(addr.rsplit(":", 1)[1])
-    sock.sendall(b"CM70" + port.to_bytes(2, "big") + len(cert).to_bytes(2, "big") + bytes(cert))
+    sock.sendall(magic + port.to_bytes(2, "big") + len(cert).to_bytes(2, "big") + bytes(cert))
     head = read(sock, 8)
     port = int.from_bytes(head[4:6], "big")
     size = int.from_bytes(head[6:8], "big")
-    if head[:4] != b"CM70" or not port or not 1 <= size <= 8192:
+    if head[:4] != magic or not port or not 1 <= size <= 8192:
         raise ValueError("Incompatible contact")
     cert = read(sock, size)
     pin = hashlib.sha256(cert).hexdigest()
@@ -68,7 +69,49 @@ def exchange(sock, own, desktop):
     return pin, json.dumps({"contact": [f"{ip}:{port}", list(cert)]})
 
 
-def trial(desktop, cpu=False):
+def sdk_trial(cli, port):
+    import httpx2
+    import openai
+
+    # Never put a bearer key on the command line or on the bootstrap socket.
+    with openai.OpenAI(api_key=cli("client-key").strip(), max_retries=0,
+                       http_client=httpx2.Client(trust_env=False, timeout=90),
+                       base_url=f"http://localhost:{port}/v1") as client:
+        if not client.models.list().data:
+            raise RuntimeError("No visible model")
+        messages = [{"role": "user", "content": "Describe a binary tree."}]
+        for mode in ("local", "remote", "partitioned", "auto"):
+            raw = client.chat.completions.with_raw_response.create(
+                model=MODEL, messages=messages, max_tokens=16, stream=True,
+                extra_headers={"X-Concord-Mode": mode, "X-Concord-Session": "7"})
+            chosen = raw.headers["x-concord-mode"]
+            chunks = list(raw.parse())
+            if (not chunks or not chunks[-1].choices[0].finish_reason
+                    or (mode != "auto" and chosen != mode)):
+                raise RuntimeError("Unexpected SDK placement or incomplete stream")
+            text = "".join(c.choices[0].delta.content or "" for c in chunks)
+            if not text:
+                raise RuntimeError("Empty SDK completion")
+            messages.extend([{"role": "assistant", "content": text},
+                             {"role": "user", "content": "Give another example."}])
+            print("SDK stream", mode, "->", chosen)
+        try:
+            client.chat.completions.create(model=MODEL, max_tokens=1,
+                messages=[{"role": "user", "content": " x" * 2100}],
+                extra_headers={"X-Concord-Mode": "local"})
+        except openai.APIStatusError as error:
+            if error.status_code != 422:
+                raise
+        else:
+            raise RuntimeError("Oversized prompt accepted")
+        result = client.chat.completions.create(model=MODEL, messages=messages, max_tokens=4,
+            temperature=0.8, top_p=0.9, seed=17, extra_headers={"X-Concord-Mode": "local"})
+        if not result.choices[0].message.content:
+            raise RuntimeError("No completion after context rejection")
+        print("SDK context rejection and recovery passed")
+
+
+def trial(desktop, cpu=False, sdk=False):
     with connect(desktop) as sock, tempfile.TemporaryDirectory() as state:
         sock.settimeout(900)
         cmd = [str(BIN), "--state", state]
@@ -118,7 +161,7 @@ def trial(desktop, cpu=False):
                 else:
                     raise TimeoutError("Service startup timed out")
                 run("local")
-                pin, contact = exchange(sock, json.loads(cli("peers", "export")), desktop)
+                pin, contact = exchange(sock, json.loads(cli("peers", "export")), desktop, sdk)
                 cli("peers", "pair", pin, data=contact)
                 sync()
                 print("Paired. Checking split eligibility.")
@@ -130,8 +173,11 @@ def trial(desktop, cpu=False):
                 sync()
                 for origin in [True, False]:
                     if desktop == origin:
-                        for mode in ["remote", "partitioned", "auto"]:
-                            run(mode)
+                        if sdk:
+                            sdk_trial(cli, port)
+                        else:
+                            for mode in ["remote", "partitioned", "auto"]:
+                                run(mode)
                     sync()
                 print("Both coordinators completed.")
             finally:
@@ -142,5 +188,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("role", choices=["desktop", "laptop"])
     parser.add_argument("--cpu", action="store_true")
+    parser.add_argument("--sdk", action="store_true")
     args = parser.parse_args()
-    trial(args.role == "desktop", args.cpu)
+    trial(args.role == "desktop", args.cpu, args.sdk)
