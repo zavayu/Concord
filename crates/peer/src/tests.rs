@@ -1,3 +1,4 @@
+mod automatic;
 use super::*;
 
 #[test]
