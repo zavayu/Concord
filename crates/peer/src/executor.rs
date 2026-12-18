@@ -5,8 +5,13 @@ impl Node {
     pub fn handle(&self, mut ctl: Pipe) -> Result<()> {
         let Msg::Hello { plan } = (match ctl.recv()? {
             Msg::TokenCount { artifact, text } => {
-                let count = self.count_prompt(&ctl.peer, artifact, &text)?;
-                return ctl.send(Msg::Count(count));
+                return match self.count_prompt(&ctl.peer, artifact, &text) {
+                    Ok(n) => ctl.send(Msg::Count(n)),
+                    Err(e) if e.downcast_ref::<QueueError>() == Some(&QueueError::Busy) => {
+                        ctl.send(Msg::Busy)
+                    }
+                    Err(e) => Err(e),
+                };
             }
             Msg::LinkProfile { target } => {
                 self.contact(&ctl.peer)?;

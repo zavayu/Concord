@@ -381,18 +381,32 @@ impl Scheduler {
                 } else {
                     first.peer
                 };
-                let n = if tokenizer == peer.id() {
-                    peer.node.count_prompt(peer.id(), artifact, prompt)?
-                } else {
-                    let mut p = peer.node.dial(&tokenizer)?;
-                    p.send(Msg::TokenCount {
-                        artifact,
-                        text: prompt.into(),
-                    })?;
-                    let Msg::Count(n) = p.recv()? else {
-                        return Err("tokenizer failed".into());
-                    };
-                    n
+                let mut delay = Duration::from_millis(10);
+                let n = loop {
+                    options.check()?;
+                    if tokenizer == peer.id() {
+                        match peer.node.count_prompt(peer.id(), artifact, prompt) {
+                            Ok(n) => break n,
+                            Err(e) if e.downcast_ref::<QueueError>() == Some(&QueueError::Busy) => {
+                            }
+                            Err(e) => return Err(e),
+                        }
+                    } else {
+                        let mut p = peer.node.dial(&tokenizer)?;
+                        p.send(Msg::TokenCount {
+                            artifact,
+                            text: prompt.into(),
+                        })?;
+                        match p.recv()? {
+                            Msg::Count(n) => break n,
+                            Msg::Busy => (),
+                            _ => return Err("tokenizer failed".into()),
+                        }
+                    }
+                    thread::sleep(
+                        delay.min(options.deadline.saturating_duration_since(Instant::now())),
+                    );
+                    delay = (delay * 2).min(Duration::from_millis(100));
                 };
                 ensure((1..=2048 - limit).contains(&n), "context exceeded")?;
                 req.rows = n;
@@ -527,5 +541,72 @@ impl View {
             PlanningError::Infeasible(Box::new(d))
         };
         Err(error.into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn calibration_expires_and_tracks_conditions() -> Result<()> {
+        let a = Peer::start(vec![], false)?;
+        let mut r = a.resources(a.id())?;
+        let scheduler = Scheduler::default();
+        let model = Artifact::Qwen;
+        scheduler
+            .observations
+            .lock()
+            .unwrap()
+            .push_back(Observation {
+                id: a.id().into(),
+                epoch: r.incarnation,
+                battery: r.battery,
+                pool: r.pool,
+                model,
+                begin: 0,
+                end: 24,
+                rows: 39,
+                at: Instant::now(),
+                reused: false,
+                cpu_busy: Some(10.),
+                sample: Sample {
+                    prefill: 390,
+                    load: 100,
+                    decode_step: 10,
+                    deviation: 0,
+                },
+            });
+        let samples = |r: &Resources| scheduler.collect_samples(a.id(), r, model, 50);
+        r.cpu_busy_percent = Some(12.);
+        assert_eq!(samples(&r)[&(0, 24)].prefill, 500);
+        r.cpu_busy_percent = Some(80.);
+        assert!(samples(&r).is_empty());
+        r.cpu_busy_percent = Some(10.);
+        r.idle_range = Some((model, 0, 24));
+        assert!(samples(&r).is_empty());
+        r.idle_range = None;
+        r.battery = !r.battery;
+        assert!(samples(&r).is_empty());
+        r.battery = !r.battery;
+        r.incarnation ^= 1;
+        assert!(samples(&r).is_empty());
+        r.incarnation ^= 1;
+        scheduler.observations.lock().unwrap()[0].at -= Duration::from_secs(301);
+        assert!(samples(&r).is_empty());
+        Ok(())
+    }
+    #[test]
+    fn stale_link_needs_a_live_peer() -> Result<()> {
+        let a = Peer::start(vec![], false)?;
+        let b = Peer::start(vec![], false)?;
+        a.enroll(b.contact(), b.id())?;
+        b.enroll(a.contact(), a.id())?;
+        let s = Scheduler::default();
+        let id = b.id().to_owned();
+        s.link(&a, a.id(), &id)?;
+        drop(b);
+        s.links.lock().unwrap().values_mut().next().unwrap().0 -= FRESH;
+        assert!(s.link(&a, a.id(), &id).is_err());
+        Ok(())
     }
 }

@@ -532,7 +532,15 @@ impl Node {
         let entry = self
             .resolve(artifact, caller)?
             .ok_or("tokenizer requires registry")?;
-        let _single = self.counting.try_lock().map_err(|_| "tokenizer busy")?;
+        let _single =
+            self.counting
+                .try_lock()
+                .map_err(|e| -> Box<dyn std::error::Error + Send + Sync> {
+                    match e {
+                        std::sync::TryLockError::WouldBlock => QueueError::Busy.into(),
+                        std::sync::TryLockError::Poisoned(_) => "tokenizer unavailable".into(),
+                    }
+                })?;
         let pinned = open(&entry.root, &entry.path)?;
         ensure(stamp(&pinned)? == entry.stamp, "changed tokenizer")?;
         let n = if let Some(n) = self.warm_count(caller, artifact, text)? {

@@ -109,3 +109,36 @@ fn worker_loss_before_and_after_emission() -> Result<()> {
     );
     Ok(())
 }
+
+#[test]
+#[ignore = "requires verified Qwen and CPU worker"]
+fn contention_waits_and_honors_deadline() -> Result<()> {
+    let (a, b) = setup()?;
+    let s = Scheduler::default();
+    let mut low = Limits::default();
+    low.host.cap = 64 << 20;
+    a.configure_limits(low)?;
+    let count = b.node.counting.lock().unwrap();
+    let deadline = QueueOptions::until(Instant::now() + Duration::from_millis(350));
+    let e = s
+        .generate(&a, request(), &deadline, |_, _| panic!())
+        .unwrap_err();
+    assert_eq!(e.downcast_ref::<QueueError>(), Some(&QueueError::Deadline));
+    assert!(!b.pool_status().exclusive);
+    drop(count);
+    let held = b.node.reserve()?;
+    thread::scope(|scope| -> Result<()> {
+        let job = scope.spawn(|| s.generate(&a, request(), &options(), |_, _| Ok(())));
+        let until = Instant::now() + Duration::from_secs(8);
+        while a.pool_status().queued == 0 {
+            assert!(Instant::now() < until && !job.is_finished());
+            thread::sleep(Duration::from_millis(10));
+        }
+        drop(held);
+        let r = job.join().unwrap()?;
+        assert_eq!(r.fallbacks, 0);
+        assert!(r.decision.winner.unwrap().queue_us > 0);
+        assert_eq!(a.pool_status().queued, 0);
+        Ok(())
+    })
+}
