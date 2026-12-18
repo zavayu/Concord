@@ -14,6 +14,10 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
+mod planner;
+pub use planner::{Choice, Decision, Mode};
+mod automatic;
+pub use automatic::{AutoRequest, AutomaticReport, PlanningError, Scheduler};
 mod admission;
 pub use admission::{Budget, Demand, Limits, Phase, PoolStatus};
 mod queue;
@@ -70,7 +74,7 @@ fn ensure(ok: bool, msg: &'static str) -> Result<()> {
 fn hash(data: &[u8]) -> String {
     format!("{:x}", Sha256::digest(data))
 }
-#[derive(Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Debug, Hash)]
 pub enum Artifact {
     Qwen,
     Tied,

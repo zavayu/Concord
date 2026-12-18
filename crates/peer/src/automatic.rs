@@ -1,0 +1,513 @@
+use super::*;
+use planner::{Link, Machine, Rates, Request, Sample, Snapshot};
+use std::collections::VecDeque;
+
+const FRESH: Duration = Duration::from_secs(30);
+const MAX_PEERS: usize = 12;
+const BUDGET: usize = 12_000;
+
+#[derive(Debug)]
+pub enum PlanningError {
+    Infeasible(Box<Decision>),
+    SearchLimit(Box<Decision>),
+    Unavailable(Box<Decision>),
+}
+impl std::fmt::Display for PlanningError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Infeasible(_) => "no feasible placement for this model",
+            Self::SearchLimit(_) => "placement search budget exhausted",
+            Self::Unavailable(_) => "no usable placement among responding peers",
+        })
+    }
+}
+impl std::error::Error for PlanningError {}
+
+#[derive(Debug, Serialize)]
+pub struct AutomaticReport {
+    pub decision: Decision,
+    pub actual: Report,
+    pub predicted_tokens: usize,
+    pub planning_us: u64,
+    pub completion_us: u64,
+    pub prediction_error_us: i128,
+    pub tokenizer: String,
+    pub fallbacks: usize,
+    pub session_observations: usize,
+}
+struct Observation {
+    id: String,
+    epoch: u64,
+    battery: bool,
+    pool: Pool,
+    model: Artifact,
+    begin: u8,
+    end: u8,
+    rows: usize,
+    at: Instant,
+    sample: Sample,
+}
+struct Activity {
+    key: u64,
+    model: Artifact,
+    at: Instant,
+    tokens: usize,
+}
+/// Reuse one scheduler per coordinator. No prompts, token IDs or output are retained.
+#[derive(Default)]
+pub struct Scheduler {
+    observations: Mutex<VecDeque<Observation>>,
+    activity: Mutex<VecDeque<Activity>>,
+    links: Mutex<HashMap<(String, String), (Instant, Link)>>,
+}
+fn bucket(rows: usize) -> usize {
+    rows.max(16).next_power_of_two()
+}
+fn elapsed(start: Instant) -> u64 {
+    start.elapsed().as_micros() as u64
+}
+
+impl Scheduler {
+    fn collect_samples(
+        &self,
+        id: &str,
+        r: &Resources,
+        model: Artifact,
+        rows: usize,
+    ) -> HashMap<(u8, u8), Sample> {
+        let mut counts = HashMap::new();
+        let mut samples = HashMap::new();
+        for v in self.observations.lock().unwrap().iter().rev() {
+            if v.id != id
+                || v.epoch != r.incarnation
+                || v.battery != r.battery
+                || v.pool != r.pool
+                || v.model != model
+                || bucket(v.rows) != bucket(rows)
+                || v.at.elapsed() > Duration::from_secs(300)
+            {
+                continue;
+            }
+            let key = (v.begin, v.end);
+            let n = counts.entry(key).or_insert(0u64);
+            if *n >= 8 {
+                continue;
+            }
+            let mut s = v.sample;
+            s.prefill = s.prefill * rows as u64 / v.rows as u64;
+            let avg = samples.entry(key).or_insert(s);
+            let combine = |a: u64, b: u64| {
+                if b == 0 {
+                    a
+                } else if a == 0 {
+                    b
+                } else {
+                    (a * *n + b) / (*n + 1)
+                }
+            };
+            avg.deviation = combine(avg.deviation, avg.prefill.abs_diff(s.prefill));
+            avg.prefill = combine(avg.prefill, s.prefill);
+            avg.load = combine(avg.load, s.load);
+            avg.decode_step = combine(avg.decode_step, s.decode_step);
+            *n += 1;
+        }
+        samples
+    }
+    fn forecast(&self, key: Option<u64>, model: Artifact, limit: usize) -> (usize, usize) {
+        let Some(key) = key else { return (limit, 0) };
+        let mut values: Vec<_> = self
+            .activity
+            .lock()
+            .unwrap()
+            .iter()
+            .rev()
+            .filter(|v| {
+                v.key == key && v.model == model && v.at.elapsed() < Duration::from_secs(600)
+            })
+            .take(5)
+            .map(|v| v.tokens)
+            .collect();
+        values.sort();
+        let n = values.len();
+        (
+            if n < 2 {
+                limit
+            } else {
+                values[n / 2].clamp(1, limit)
+            },
+            n,
+        )
+    }
+    fn remember(
+        &self,
+        report: &Report,
+        choice: &Choice,
+        snap: &[Resources],
+        model: Artifact,
+        key: Option<u64>,
+    ) {
+        let mut history = self.observations.lock().unwrap();
+        for ((span, s), r) in choice.stages.iter().zip(&report.stages).zip(snap) {
+            if history.len() == 256 {
+                history.pop_front();
+            }
+            history.push_back(Observation {
+                id: span.peer.clone(),
+                epoch: r.incarnation,
+                battery: r.battery,
+                model,
+                pool: span.pool,
+                begin: span.begin,
+                end: span.end,
+                rows: report.prompt_tokens,
+                at: Instant::now(),
+                sample: Sample {
+                    load: if s.reused {
+                        0
+                    } else {
+                        s.load_us.min(120_000_000)
+                    },
+                    prefill: s.prefill_us.min(120_000_000),
+                    decode_step: s
+                        .decode_us
+                        .checked_div(report.generated.saturating_sub(1) as u64)
+                        .unwrap_or(0)
+                        .min(60_000_000),
+                    deviation: 0,
+                },
+            });
+        }
+        if let Some(key) = key {
+            let mut activity = self.activity.lock().unwrap();
+            if activity.len() == 128 {
+                activity.pop_front();
+            }
+            activity.push_back(Activity {
+                key,
+                model,
+                at: Instant::now(),
+                tokens: report.generated,
+            });
+        }
+    }
+    fn link(&self, peer: &Peer, from: &str, to: &str) -> Result<Link> {
+        let key = (from.to_owned(), to.to_owned());
+        if let Some((at, v)) = self.links.lock().unwrap().get(&key)
+            && at.elapsed() < FRESH
+        {
+            return Ok(*v);
+        }
+        let profile = if from == peer.id() {
+            peer.profile(to)?
+        } else {
+            let mut p = peer.node.dial(from)?;
+            p.send(Msg::LinkProfile {
+                target: to.to_owned(),
+            })?;
+            let Msg::LinkResult(v) = p.recv()? else {
+                return Err("link unavailable".into());
+            };
+            v
+        };
+        let link = Link::from(profile);
+        let mut links = self.links.lock().unwrap();
+        links.retain(|_, (at, _)| at.elapsed() < FRESH);
+        if links.len() >= 256 {
+            links.clear()
+        }
+        links.insert(key, (Instant::now(), link));
+        Ok(link)
+    }
+    fn inspect(peer: &Peer, id: &str, artifact: Artifact) -> Result<Option<Resources>> {
+        let inv = if id == peer.id() {
+            peer.node.inventory(id)?
+        } else {
+            peer.sync_inventory(id, None)?
+        };
+        let Some(m) = inv.models.iter().find(|m| m.artifact == artifact) else {
+            return Ok(None);
+        };
+        ensure(
+            m.runtime_context == 2048
+                && m.metadata.layer_bytes.len() == 24
+                && m.metadata.vocabulary == 151936,
+            "unsupported execution metadata",
+        )?;
+        let r = peer.resources(id)?;
+        ensure(
+            r.incarnation == inv.incarnation && m.pool == r.pool,
+            "changed executor",
+        )?;
+        Ok(Some(r))
+    }
+    fn discover(&self, peer: &Peer, artifact: Artifact, opts: &QueueOptions) -> Result<View> {
+        let mut ids: Vec<_> = peer.node.book.lock().unwrap().keys().cloned().collect();
+        ids.sort_by_key(|id| (id != peer.id(), id.clone()));
+        let mut view = View {
+            limited: ids.len() > MAX_PEERS,
+            ..Default::default()
+        };
+        ids.truncate(MAX_PEERS);
+        let readings = thread::scope(|scope| {
+            let jobs: Vec<_> = ids
+                .iter()
+                .map(|id| scope.spawn(move || Self::inspect(peer, id, artifact)))
+                .collect();
+            jobs.into_iter()
+                .map(|j| {
+                    j.join()
+                        .unwrap_or_else(|_| Err("profile task failed".into()))
+                })
+                .collect::<Vec<_>>()
+        });
+        for (id, reading) in ids.into_iter().zip(readings) {
+            opts.check()?;
+            let r = match reading {
+                Ok(Some(r)) => r,
+                Ok(None) => {
+                    view.reasons.push("model unavailable or hidden");
+                    continue;
+                }
+                Err(_) => {
+                    view.reasons.push("inventory or telemetry unavailable");
+                    view.missing = true;
+                    continue;
+                }
+            };
+            if r.sharing_paused && id != peer.id() {
+                view.reasons.push("battery policy");
+                continue;
+            }
+            let warm = r
+                .idle_range
+                .filter(|(a, _, _)| *a == artifact)
+                .map(|(_, b, e)| (b, e));
+            if id != peer.id() && !view.measure(self, peer, peer.id(), &id) {
+                continue;
+            }
+            let m = Machine {
+                id: id.clone(),
+                pool: r.pool,
+                host: if r.busy { r.host_cap } else { r.host_available },
+                device: if r.busy {
+                    r.device_cap
+                } else {
+                    r.device_available
+                },
+                warm,
+                wait: if r.busy {
+                    1_000_000 * (1 + r.queued.min(4096) as u64)
+                } else {
+                    0
+                },
+                cpu_busy: r.cpu_busy_percent.unwrap_or(0.),
+                rates: Rates::prior(r.pool),
+                samples: HashMap::new(),
+            };
+            view.readings.insert(id, r);
+            view.snapshot.machines.push(m);
+        }
+        let ids: Vec<_> = view
+            .snapshot
+            .machines
+            .iter()
+            .map(|m| m.id.clone())
+            .collect();
+        for left in &ids {
+            for right in &ids {
+                if left != right && left != peer.id() {
+                    opts.check()?;
+                    view.measure(self, peer, left, right);
+                }
+            }
+        }
+        Ok(view)
+    }
+    /// Choose and execute the user's exact artifact. Session keys are optional
+    /// content-free hints scoped to the caller's scheduler.
+    pub fn generate(
+        &self,
+        peer: &Peer,
+        request: AutoRequest<'_>,
+        options: &QueueOptions,
+        mut emit: impl FnMut(i32, &[u8]) -> Result<()>,
+    ) -> Result<AutomaticReport> {
+        let AutoRequest {
+            artifact,
+            prompt,
+            limit,
+            session,
+        } = request;
+        let start = Instant::now();
+        options.check()?;
+        ensure(
+            (1..=512).contains(&limit) && prompt.len() <= 60000 && !prompt.contains("<|"),
+            "invalid automatic request",
+        )?;
+        let (predicted_tokens, session_observations) = self.forecast(session, artifact, limit);
+        let mut count = None;
+        let mut tokenizer = String::new();
+        let mut failed: Option<Vec<Span>> = None;
+        let mut planning_us = 0;
+        for attempt in 0..2 {
+            let planning = Instant::now();
+            let mut view = self.discover(peer, artifact, options)?;
+            let mut req = Request {
+                origin: peer.id(),
+                artifact,
+                rows: count.unwrap_or((prompt.len() / 4 + 24).min(2048 - limit)),
+                limit: predicted_tokens,
+            };
+            if count.is_none() {
+                let initial = view.choose(peer, self, req, None)?;
+                tokenizer = if view.readings.contains_key(peer.id()) {
+                    peer.id().to_owned()
+                } else {
+                    initial.winner.unwrap().stages[0].peer.clone()
+                };
+                let n = if tokenizer == peer.id() {
+                    peer.node.count_prompt(peer.id(), artifact, prompt)?
+                } else {
+                    let mut p = peer.node.dial(&tokenizer)?;
+                    p.send(Msg::TokenCount {
+                        artifact,
+                        text: prompt.into(),
+                    })?;
+                    let Msg::Count(n) = p.recv()? else {
+                        return Err("tokenizer failed".into());
+                    };
+                    n
+                };
+                ensure((1..=2048 - limit).contains(&n), "context exceeded")?;
+                req.rows = n;
+                count = Some(n);
+            }
+            let decision = view.choose(peer, self, req, failed.as_deref())?;
+            let choice = decision.winner.as_ref().unwrap();
+            planning_us += elapsed(planning);
+            options.check()?;
+            let mut emitted = false;
+            let result = peer.generate_queued(
+                artifact,
+                choice.stages.clone(),
+                prompt,
+                limit,
+                options,
+                |id, piece| {
+                    emitted = true;
+                    emit(id, piece)
+                },
+            );
+            match result {
+                Ok(actual) => {
+                    let completion_us = elapsed(start);
+                    let inputs: Vec<_> = choice
+                        .stages
+                        .iter()
+                        .map(|s| view.readings[&s.peer].clone())
+                        .collect();
+                    self.remember(&actual, choice, &inputs, artifact, session);
+                    return Ok(AutomaticReport {
+                        completion_us,
+                        planning_us,
+                        predicted_tokens,
+                        tokenizer,
+                        session_observations,
+                        prediction_error_us: i128::from(completion_us - planning_us)
+                            - i128::from(choice.total_us),
+                        decision,
+                        actual,
+                        fallbacks: attempt,
+                    });
+                }
+                Err(e) if attempt == 0 && !emitted && e.downcast_ref::<QueueError>().is_none() => {
+                    failed = Some(choice.stages.clone());
+                    self.links.lock().unwrap().clear();
+                }
+                Err(e) => return Err(e),
+            }
+        }
+        unreachable!()
+    }
+}
+#[derive(Clone, Copy)]
+pub struct AutoRequest<'a> {
+    pub artifact: Artifact,
+    pub prompt: &'a str,
+    pub limit: usize,
+    pub session: Option<u64>,
+}
+
+#[derive(Default)]
+struct View {
+    snapshot: Snapshot,
+    readings: HashMap<String, Resources>,
+    reasons: Vec<&'static str>,
+    limited: bool,
+    missing: bool,
+}
+impl View {
+    fn measure(&mut self, s: &Scheduler, p: &Peer, a: &str, b: &str) -> bool {
+        match s.link(p, a, b) {
+            Ok(link) => {
+                self.snapshot.links.insert((a.into(), b.into()), link);
+                true
+            }
+            Err(_) => {
+                self.missing = true;
+                self.reasons.push("unreachable link");
+                false
+            }
+        }
+    }
+    fn choose(
+        &mut self,
+        p: &Peer,
+        scheduler: &Scheduler,
+        req: Request<'_>,
+        failed: Option<&[Span]>,
+    ) -> Result<Decision> {
+        for m in &mut self.snapshot.machines {
+            m.samples =
+                scheduler.collect_samples(&m.id, &self.readings[&m.id], req.artifact, req.rows);
+        }
+        let validate = |spans: &[Span]| -> Result<()> {
+            ensure(failed != Some(spans), "failed prior attempt")?;
+            ensure(
+                spans.len() <= 2 || spans.iter().all(|s| s.pool.cpu()),
+                "unqualified GPU chain",
+            )?;
+            let plan = Plan {
+                origin: p.id().into(),
+                request: 1,
+                attempt: 1,
+                abi: abi(spans).into(),
+                artifact: req.artifact,
+                digest: req.artifact.digest(),
+                stages: spans.to_vec(),
+                limit: req.limit,
+            };
+            plan.validate_on(Some(&p.node))
+        };
+        let mut d = self.snapshot.rank(req, BUDGET, validate);
+        if d.truncated && d.winner.is_none() {
+            d = self.snapshot.rank(req, BUDGET * 10, validate);
+            d.widened = true;
+        }
+        d.truncated |= self.limited;
+        for reason in &self.reasons {
+            d.reject(reason)
+        }
+        if d.winner.is_some() {
+            return Ok(d);
+        }
+        let error = if d.truncated {
+            PlanningError::SearchLimit(Box::new(d))
+        } else if self.missing || failed.is_some() {
+            PlanningError::Unavailable(Box::new(d))
+        } else {
+            PlanningError::Infeasible(Box::new(d))
+        };
+        Err(error.into())
+    }
+}

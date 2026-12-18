@@ -13,6 +13,8 @@ pub struct Resources {
     pub device_total: Option<u64>,
     pub battery: bool,
     pub sharing_paused: bool,
+    pub host_cap: u64,
+    pub device_cap: u64,
     pub host_available: u64,
     pub device_available: u64,
     pub busy: bool,
@@ -90,6 +92,8 @@ impl Node {
             device_total: gpu.map(|x| x[1]),
             battery: limits.battery,
             sharing_paused: limits.battery && !limits.share_on_battery,
+            host_cap: limits.host.cap,
+            device_cap: limits.device.cap,
             host_available: if busy {
                 0
             } else {

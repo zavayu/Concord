@@ -10,10 +10,7 @@ impl Node {
             }
             Msg::LinkProfile { target } => {
                 self.contact(&ctl.peer)?;
-                ensure(
-                    self.shared && target != self.id && target != ctl.peer,
-                    "invalid link probe",
-                )?;
+                ensure(self.shared && target != self.id, "invalid link probe")?;
                 let p = self.probe(&target)?;
                 self.contact(&ctl.peer)?;
                 return ctl.send(Msg::LinkResult(p));
