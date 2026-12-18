@@ -1,6 +1,6 @@
 # Concord implementation plan
 
-Revision 0.9 · 2026-12-17 · M0 through M3 passed locally. M4 capacity remains open. M5 passed the peer-library exit checks. [M6](m6.md) has a first desktop checkpoint. M7 remains open. The [IPC spike](../ipc-bench/README.md) is evidence for M2 only. The [archived Python results](retirement.md) are a historical comparison.
+Revision 0.9 · 2026-12-17 · M0 through M3 passed locally. M4 capacity remains open. M5 passed the peer-library exit checks. [M6](m6.md) has passed desktop competition and recovery checks. Physical GPU competition remains open. M7 remains open. The [IPC spike](../ipc-bench/README.md) is evidence for M2 only. The [archived Python results](retirement.md) are a historical comparison.
 
 Use [C1–C7](specification.md) as product requirements and [contracts](contracts.md) for behavior. Work in small, reviewable commits. For each milestone record revision, dependencies, commands, test results, raw local evidence location, sanitized summary, failures and unresolved platform gaps. Change a gate only through a documented decision. Dates depend on hardware access and upstream integration.
 
