@@ -1,6 +1,6 @@
 # Concord implementation plan
 
-Revision 0.9 · 2026-12-17 · M0 through M3 passed locally. M4 capacity remains open. M5 passed the peer-library exit checks. [M6](m6.md#m6-disposition) met its implementation exit criteria. Laptop-origin warm regret was 16.9%, above the 15% investigation threshold. [M7](m7.md) is in progress. The experimental API and CLI passed same-OS SDK tests on Windows and Linux under WSL. Both Windows coordinators passed the physical CLI and [OpenAI SDK streaming trials](m7.md#physical-openai-sdk-result), including context rejection and recovery. See [M7 desktop evidence](m7.md#desktop-validation-matrix) for cross-OS, session and packaging results. The [IPC spike](../ipc-bench/README.md) is evidence for M2 only. The [archived Python results](retirement.md) are a historical comparison.
+Revision 1.0 · 2026-12-18 · M0 through M3 passed locally. M4 capacity remains open. M5 passed the peer-library exit checks. [M6](m6.md#m6-disposition) met its implementation exit criteria. Laptop-origin warm regret was 16.9%, above the 15% investigation threshold. [M7 engineering](m7.md#m7-exit-record) passed for experimental small-model packages. Public release still depends on M4. The experimental API and CLI passed same-OS SDK tests on Windows and Linux under WSL. Both Windows coordinators passed the physical CLI and [OpenAI SDK streaming trials](m7.md#physical-openai-sdk-result), including context rejection and recovery. See [M7 desktop evidence](m7.md#desktop-validation-matrix) for cross-OS, session and packaging results. The [IPC spike](../ipc-bench/README.md) is evidence for M2 only. The [archived Python results](retirement.md) are a historical comparison.
 
 Use [C1–C7](specification.md) as product requirements and [contracts](contracts.md) for behavior. Work in small, reviewable commits. For each milestone record revision, dependencies, commands, test results, raw local evidence location, sanitized summary, failures and unresolved platform gaps. Change a gate only through a documented decision. Dates depend on hardware access and upstream integration.
 
@@ -99,7 +99,7 @@ Depends on M5 and measured backend profiles from M3. Validate against M4 when ha
 
 ### M7 — Product integration and release · C1–C7
 
-Depends on M2–M6. CLI and API clients may be developed against recorded protocol fixtures earlier.
+**Experimental integration complete.** See [support and exit evidence](m7.md#m7-exit-record). M4 capacity remains an independent release blocker.
 
 - Implement local API and CLI from the [contracts](contracts.md), including client authentication, SSE framing, structured errors and status. Verify a standard OpenAI client against local, remote and partitioned placements.
 - Run clean Windows and Linux CPU installs, backend smoke suites and cross-OS pairing. Exercise two coding clients, context growth, reconnects, queue cancellation, cold starts and long idle periods.
@@ -142,4 +142,4 @@ For each scenario compute placement regret as `(median_auto − best_matched_man
 1. Preserve the [physical baseline](m4-physical.md) and its placement-specific rejections. Repeat timings before using them for placement predictions.
 2. Collect the reverse link profile and laptop first-token times from the laptop capture.
 3. The [32B capacity trial](m4-capacity.md) rejected CUDA → Vulkan at cut 22. The three-stage CPU control passed on the physical pair. CUDA middle spans and four Vulkan-first prefill cuts failed. Preserve each exclusion. The [kernel investigation](m4-drift.md) is closed. Offline CUDA reproduced both boundary maxima for all three physical middle spans. Defer further sweeps and require a bounded quality comparison before changing eligibility. Aggregate resident-memory capacity needs a still larger artifact. Proceed with M5 independently.
-4. Complete CPU thread/core-class profiling and production battery-sharing policy. Resolve persistent pairing, profile freshness, admission margins, model-family expansion and release licensing with evidence.
+4. Complete CPU thread/core-class profiling and production battery-sharing policy. Continue work on profile freshness, admission margins and model-family expansion. Persistent pairing and project licensing are covered by M5 and M7.
