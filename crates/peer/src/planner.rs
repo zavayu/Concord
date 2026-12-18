@@ -90,8 +90,8 @@ impl Rates {
         // digest verification and first-use kernels. See docs/m6.md.
         let (startup, prefill_per_row, decode) = match pool {
             Pool::Cpu => (830_000, 10_180, 26_110),
-            Pool::Vulkan => (1_454_000, 176, 4_888),
-            Pool::Cuda => (1_201_130, 572, 6_693),
+            Pool::Vulkan => (1_241_000, 176, 4_888),
+            Pool::Cuda => (1_581_000, 572, 6_693),
         };
         Self {
             startup,

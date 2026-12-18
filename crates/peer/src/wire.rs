@@ -1,5 +1,5 @@
 use super::*;
-pub const VERSION: u16 = 4;
+pub const VERSION: u16 = 5;
 const MAX: usize = 96 * 1024;
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -20,6 +20,8 @@ pub enum Msg {
         target: String,
     },
     LinkResult(Profile),
+    Inspect(Artifact),
+    Inspection(Option<Box<(Inventory, Resources)>>),
     Resources,
     ResourceReport(Resources),
     SyncInventory(Option<String>),

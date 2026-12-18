@@ -443,7 +443,7 @@ impl Node {
 }
 
 impl Inventory {
-    fn valid(&self, id: &str) -> Result<()> {
+    pub(super) fn valid(&self, id: &str) -> Result<()> {
         ensure(
             self.models.len() <= 2
                 && self.models.windows(2).all(|p| p[0].id < p[1].id)

@@ -178,3 +178,58 @@ fn stable_ties_and_qualified_only() {
     v.machines.reverse();
     assert_eq!(rank(&v).winner.unwrap().stages[0].peer, "b");
 }
+
+#[test]
+fn cold_gpu_competition_replays_both_coordinators() {
+    let capture: serde_json::Value = serde_json::from_str(
+        include_str!("../../../../benchmarks/m6/desktop-physical.jsonl")
+            .lines()
+            .next()
+            .unwrap(),
+    )
+    .unwrap();
+    let profile: Profile = serde_json::from_value(capture["profile"].clone()).unwrap();
+    let mut v = fixture("ab");
+    for (machine, pool) in v.machines.iter_mut().zip([Pool::Vulkan, Pool::Cuda]) {
+        machine.pool = pool;
+        machine.rates = Rates::prior(pool);
+        machine.device = 1 << 30;
+    }
+    // Only the desktop link probe is archived. Mirror it for the reverse sensitivity test.
+    for link in v.links.values_mut() {
+        *link = profile.into();
+    }
+    for origin in ["a", "b"] {
+        let d = v.rank(Request { origin, ..req() }, 500, |s| {
+            if s.len() == 2 {
+                ensure(
+                    s[0].end == if s[0].peer == "a" { 14 } else { 12 },
+                    "unqualified",
+                )
+            } else {
+                Ok(())
+            }
+        });
+        let choice = d.winner.unwrap();
+        assert_eq!(choice.stages.len(), 1);
+        assert_eq!(choice.stages[0].peer, "a");
+    }
+    // A much slower path must still let the initiating laptop win.
+    for link in v.links.values_mut() {
+        link.rtt = 50_000;
+    }
+    assert_eq!(
+        v.rank(
+            Request {
+                origin: "b",
+                ..req()
+            },
+            500,
+            |_| Ok(())
+        )
+        .winner
+        .unwrap()
+        .mode,
+        Mode::Local
+    );
+}

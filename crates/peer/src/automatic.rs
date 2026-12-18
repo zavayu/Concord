@@ -81,6 +81,31 @@ fn elapsed(start: Instant) -> u64 {
     start.elapsed().as_micros() as u64
 }
 
+impl Node {
+    // Never probe an accelerator or disclose telemetry for an unavailable model.
+    pub(super) fn inspect_artifact(
+        &self,
+        caller: &str,
+        artifact: Artifact,
+    ) -> Result<Option<(Inventory, Resources)>> {
+        let inventory = self.inventory(caller)?;
+        if !inventory.models.iter().any(|m| m.artifact == artifact) {
+            return Ok(None);
+        }
+        ensure(self.shared || caller == self.id, "sharing disabled")?;
+        let resources = self.resources(caller);
+        self.contact(caller)?;
+        // Policy can change while a device probe starts.
+        ensure(
+            inventory
+                .models
+                .iter()
+                .all(|m| self.permits(m.artifact, caller)),
+            "sharing changed",
+        )?;
+        Ok(Some((inventory, resources)))
+    }
+}
 impl Scheduler {
     fn collect_samples(
         &self,
@@ -240,21 +265,32 @@ impl Scheduler {
         Ok(link)
     }
     fn inspect(peer: &Peer, id: &str, artifact: Artifact) -> Result<Option<Resources>> {
-        let inv = if id == peer.id() {
-            peer.node.inventory(id)?
+        let result = if id == peer.id() {
+            peer.node.inspect_artifact(id, artifact)?
         } else {
-            peer.sync_inventory(id, None)?
+            let mut p = peer.node.dial(id)?;
+            p.send(Msg::Inspect(artifact))?;
+            let Msg::Inspection(reply) = p.recv()? else {
+                return Err("invalid inspection".into());
+            };
+            peer.node.contact(id)?;
+            reply.map(|pair| *pair)
         };
-        let Some(m) = inv.models.iter().find(|m| m.artifact == artifact) else {
+        let Some((inv, r)) = result else {
             return Ok(None);
         };
+        inv.valid(id)?;
+        let m = inv
+            .models
+            .iter()
+            .find(|m| m.artifact == artifact)
+            .ok_or("missing requested artifact")?;
         ensure(
             m.runtime_context == 2048
                 && m.metadata.layer_bytes.len() == 24
                 && m.metadata.vocabulary == 151936,
             "unsupported execution metadata",
         )?;
-        let r = peer.resources(id)?;
         ensure(
             r.incarnation == inv.incarnation && m.pool == r.pool,
             "changed executor",
@@ -636,6 +672,49 @@ mod tests {
         drop(b);
         s.links.lock().unwrap().values_mut().next().unwrap().0 -= FRESH;
         assert!(s.link(&a, a.id(), &id).is_err());
+        Ok(())
+    }
+    #[test]
+    #[ignore = "requires the pinned model directory"]
+    fn live_inspection_comparison() -> Result<()> {
+        let a = Peer::start(vec![], false)?;
+        let b = Peer::start(vec![Artifact::Qwen], true)?;
+        a.enroll(b.contact(), b.id())?;
+        b.enroll(a.contact(), a.id())?;
+        b.reconcile(&[std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../models")])?;
+        let model = Artifact::Qwen;
+        let mut before = vec![];
+        let mut after = vec![];
+        for i in 0..21 {
+            for combined in [i % 2 == 0, i % 2 != 0] {
+                let start = Instant::now();
+                let r = if combined {
+                    Scheduler::inspect(&a, b.id(), model)?.unwrap()
+                } else {
+                    let inv = a.sync_inventory(b.id(), None)?;
+                    assert_eq!(inv.models[0].artifact, model);
+                    let r = a.resources(b.id())?;
+                    assert_eq!(inv.incarnation, r.incarnation);
+                    r
+                };
+                let us = elapsed(start);
+                assert_eq!(r.incarnation, b.incarnation());
+                assert_eq!(r.pool, Pool::Cpu);
+                if i > 0 {
+                    if combined {
+                        after.push(us)
+                    } else {
+                        before.push(us)
+                    }
+                }
+            }
+        }
+        println!("inspection_us before={before:?} after={after:?}");
+        b.set_rules(vec![(model, Sharing::LocalOnly)])?;
+        assert!(Scheduler::inspect(&a, b.id(), model)?.is_none());
+        assert!(Scheduler::inspect(&b, b.id(), model)?.is_some());
+        b.revoke(a.id())?;
+        assert!(Scheduler::inspect(&a, b.id(), model).is_err());
         Ok(())
     }
 }

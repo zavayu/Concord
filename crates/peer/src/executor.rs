@@ -20,6 +20,10 @@ impl Node {
                 self.contact(&ctl.peer)?;
                 return ctl.send(Msg::LinkResult(p));
             }
+            Msg::Inspect(artifact) => {
+                let result = self.inspect_artifact(&ctl.peer, artifact)?;
+                return ctl.send(Msg::Inspection(result.map(Box::new)));
+            }
             Msg::Resources => {
                 self.contact(&ctl.peer)?;
                 ensure(self.shared || ctl.peer == self.id, "sharing disabled")?;
