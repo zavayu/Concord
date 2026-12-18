@@ -159,7 +159,9 @@ impl ParkedWorker {
         if !self.0.span.is_some_and(|(begin, _)| begin == 0) {
             return Err(bad("missing embeddings"));
         }
-        Ok(self.0.chat(prompt)?.len())
+        // Count without materializing IDs in the bounded inference context.
+        // A long request must leave the retained model usable.
+        self.0.count_chat(prompt)
     }
 
     pub fn resume(self) -> Session {

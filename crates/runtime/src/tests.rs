@@ -193,6 +193,7 @@ fn idle_model_survives_request_thread() -> io::Result<()> {
     })
     .join()
     .unwrap()?;
+    assert!(retained.chat_length(&" x".repeat(2100))? > 2048);
     assert!(retained.chat_length("next request")? > 0);
     retained.resume().shutdown()
 }

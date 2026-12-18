@@ -267,6 +267,10 @@ class Stage {
         check(n >= 0, "oversized piece");
         return {std::string(buf, n), false};
     }
+    const llama_vocab *input_vocab() const {
+        check(r.input(), "missing embeddings");
+        return llama_model_get_vocab(model.get());
+    }
     Tokens tokenize(const std::string &text, bool special = false) const {
         check(r.input() && text.size() <= 65536, "invalid tokenizer input");
         Tokens ids(window);

@@ -73,19 +73,19 @@ struct Session {
             break;
         }
         case CountChat: {
-            check(!stage && !local_artifact.empty() && f.bytes && f.bytes <= 65536,
+            check((stage || !local_artifact.empty()) && f.bytes && f.bytes <= 65536,
                   "tokenizer input");
             shape(3, 1, f.bytes);
-            if (!vocabulary) {
+            if (!stage && !vocabulary) {
                 auto mp = llama_model_default_params();
                 mp.vocab_only = true;
                 mp.n_gpu_layers = 0;
                 vocabulary.reset(llama_model_load_from_file(local_artifact.c_str(), mp));
                 check(bool(vocabulary), "tokenizer load");
             }
-            const int n =
-                llama_tokenize(llama_model_get_vocab(vocabulary.get()), static_cast<char *>(data),
-                               int(f.bytes), nullptr, 0, false, true);
+            const int n = llama_tokenize(
+                stage ? stage->input_vocab() : llama_model_get_vocab(vocabulary.get()),
+                static_cast<char *>(data), int(f.bytes), nullptr, 0, false, true);
             std::memset(data, 0, f.bytes);
             check(n < 0 && n >= -65536, "token count");
             f.aux = uint64_t(-n);
