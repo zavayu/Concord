@@ -182,3 +182,17 @@ fn admission_and_accounting() {
     assert_eq!(s.budget, 1 << 30);
     assert!(s.inspect(Model::Qwen, 23, 25).is_err());
 }
+
+#[test]
+#[ignore = "requires CPU worker and verified model"]
+fn idle_model_survives_request_thread() -> io::Result<()> {
+    let mut retained = std::thread::spawn(|| -> io::Result<ParkedWorker> {
+        let mut worker = Session::worker()?;
+        worker.load(Model::Qwen, 0, 1)?;
+        worker.park()
+    })
+    .join()
+    .unwrap()?;
+    assert!(retained.chat_length("next request")? > 0);
+    retained.resume().shutdown()
+}

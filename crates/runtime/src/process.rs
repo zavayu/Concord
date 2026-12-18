@@ -25,12 +25,47 @@ impl Process {
         let slot = Mapping::new()?;
         cmd.current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
         slot.prepare(&mut cmd);
-        let child = cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).spawn()?;
+        cmd.stdin(Stdio::piped()).stdout(Stdio::piped());
+        // Linux delivers PDEATHSIG when the spawning *thread* exits. A
+        // request thread can end while the model stays warm. Spawn from
+        // the reader instead, whose lifetime matches the control pipe.
+        let (ready, startup) = mpsc::sync_channel(0);
+        let (tx, rx) = mpsc::sync_channel(1);
+        let reader = thread::Builder::new()
+            .name("concord-control".into())
+            .spawn(move || {
+                let mut child = match cmd.spawn() {
+                    Ok(child) => child,
+                    Err(error) => {
+                        let _ = ready.send(Err(error));
+                        return;
+                    }
+                };
+                let mut out = child.stdout.take().unwrap();
+                if let Err(mpsc::SendError(Ok(mut abandoned))) = ready.send(Ok(child)) {
+                    let _ = abandoned.kill();
+                    let _ = abandoned.wait();
+                    return;
+                }
+                let mut frame = [0u64; 12];
+                while out.read_exact(bytemuck::bytes_of_mut(&mut frame)).is_ok() {
+                    if tx.send(frame).is_err() {
+                        break;
+                    }
+                }
+            })?;
+        let child = match startup.recv().map_err(|_| bad("spawn thread"))? {
+            Ok(child) => child,
+            Err(e) => {
+                let _ = reader.join();
+                return Err(e);
+            }
+        };
         let mut p = Self {
             child,
             input: None,
-            replies: None,
-            reader: None,
+            replies: Some(rx),
+            reader: Some(reader),
             slot,
             reaped: false,
         };
@@ -38,21 +73,6 @@ impl Process {
         let mut input = p.child.stdin.take().unwrap();
         input.write_all(&handle.to_le_bytes())?;
         p.input = Some(input);
-        let mut out = p.child.stdout.take().unwrap();
-        let (tx, rx) = mpsc::sync_channel(1);
-        p.replies = Some(rx);
-        p.reader = Some(
-            thread::Builder::new()
-                .name("concord-control".into())
-                .spawn(move || {
-                    let mut frame = [0u64; 12];
-                    while out.read_exact(bytemuck::bytes_of_mut(&mut frame)).is_ok() {
-                        if tx.send(frame).is_err() {
-                            break;
-                        }
-                    }
-                })?,
-        );
         Ok(p)
     }
     pub fn exchange(
