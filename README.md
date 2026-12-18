@@ -2,7 +2,7 @@
 
 Concord is a distributed inference engine for running a chosen language model across trusted computers. The client connects to its own machine. Concord decides whether to use local hardware, another computer, or a layer split across several peers.
 
-**Status · Experimental M7 service, M6 complete, M4 capacity open.** Concord runs Qwen CPU, desktop Vulkan and laptop CUDA stages. Laptop AC and battery checks passed. Independent workers exchange activations over authenticated connections. Small-model Vulkan/CUDA decoding passed in both orders at qualified cuts. The 32B model passed on the physical pair with both CPUs and desktop Vulkan. The tested 32B CUDA placements failed numerical checks. The automatic planner runs local, remote and split requests. Both physical coordinators met the cold performance target. Laptop-origin warm requests were 16.9% slower than the fastest manual control. The [M7 source build](docs/m7.md) serves text chat and CLI administration on loopback. Both Windows machines passed the physical M7 service trial as coordinators. Windows and Ubuntu under WSL passed cross-OS CPU pairing. [Private test packages](docs/m7-install.md) are experimental. Release and combined capacity remain open.
+**Status · Experimental M7 service, M6 complete, M4 capacity open.** Concord runs Qwen CPU, desktop Vulkan and laptop CUDA stages. Laptop AC and battery checks passed. Independent workers exchange activations over authenticated connections. Small-model Vulkan/CUDA decoding passed in both orders at qualified cuts. The 32B model passed on the physical pair with both CPUs and desktop Vulkan. The tested 32B CUDA placements failed numerical checks. The automatic planner runs local, remote and split requests. Both physical coordinators met the cold performance target. Laptop-origin warm requests were 16.9% slower than the fastest manual control. The [M7 source build](docs/m7.md) serves text chat and CLI administration on loopback. Both Windows machines coordinated local, remote, split and automatic OpenAI SDK streams and recovered from oversized prompts. Windows and Ubuntu under WSL passed cross-OS CPU pairing. [Private test packages](docs/m7-install.md) are experimental. Release and combined capacity remain open.
 
 ## Start here
 
@@ -28,7 +28,7 @@ Concord is a distributed inference engine for running a chosen language model ac
 
 The specification governs product behavior. The contracts refine it. The plan tracks delivery. Change these together when a decision changes. Historical documents describe only their tagged revision.
 
-**Next engineering task** — Verify [M7 SDK streaming on the physical pair](docs/m7.md) and review distribution prerequisites. Track the [warm laptop placement miss](docs/m6.md#m6-disposition) alongside that work. The [kernel investigation](docs/m4-drift.md) is closed. M4 still needs a qualifying two-GPU 32B route and a larger model that fits only when at least two peers contribute memory.
+**Next engineering task** — Validate [M7 installation](docs/m7-install.md) on clean systems and review [distribution prerequisites](docs/m7.md#remaining-gates). Track the [warm laptop placement miss](docs/m6.md#m6-disposition) alongside that work. The [kernel investigation](docs/m4-drift.md) is closed. M4 still needs a qualifying two-GPU 32B route and a larger model that fits only when at least two peers contribute memory.
 
 ## Contributing
 
