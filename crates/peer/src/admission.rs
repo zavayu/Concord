@@ -143,6 +143,7 @@ impl Peer {
             "invalid resource limits",
         )?;
         *self.node.limits.lock().unwrap() = limits;
+        self.node.counting.lock().unwrap().take();
         self.node.sweep_idle(true);
         Ok(())
     }
@@ -327,6 +328,8 @@ pub(super) fn watchdog(node: Arc<Node>) -> thread::JoinHandle<()> {
     thread::spawn(move || {
         loop {
             thread::park_timeout(Duration::from_millis(100));
+            node.channels.sweep();
+            node.sweep_vocabulary();
             node.sweep_idle(false);
             let stopping = node.stop.load(Ordering::Acquire);
             if let Some(l) = node.lease.lock().unwrap().as_mut()

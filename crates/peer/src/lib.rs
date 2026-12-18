@@ -17,6 +17,7 @@ use std::{
 mod planner;
 pub use planner::{Choice, Decision, Mode};
 mod automatic;
+mod inspection;
 pub use automatic::{AutoRequest, AutomaticReport, PlanningError, PlanningTimes, Scheduler};
 mod admission;
 pub use admission::{Budget, Demand, Limits, Phase, PoolStatus};
@@ -300,7 +301,8 @@ struct Node {
     sent: Mutex<HashMap<String, Inventory>>,
     catalog: Mutex<Option<registry::Catalog>>,
     scanning: Mutex<()>,
-    counting: Mutex<()>,
+    channels: inspection::Channels,
+    counting: Mutex<Option<registry::Vocabulary>>,
     cpu_sample: Mutex<Option<(u64, u64)>>,
     probe: Mutex<Option<concord_runtime::DeviceProbe>>,
     limits: Mutex<Limits>,
@@ -430,6 +432,7 @@ impl Peer {
             sent: Mutex::default(),
             catalog: Mutex::new((startup.epoch != 0).then(registry::Catalog::default)),
             scanning: Mutex::default(),
+            channels: Default::default(),
             counting: Mutex::default(),
             cpu_sample: Mutex::default(),
             probe: Mutex::default(),
@@ -497,6 +500,7 @@ impl Peer {
         if confirmed != self.id() {
             self.node.save_contact(confirmed, Some(&peer))?;
         }
+        self.node.channels.invalidate(confirmed);
         book.insert(confirmed.into(), peer);
         Ok(())
     }
@@ -504,6 +508,7 @@ impl Peer {
         ensure(id != self.id(), "cannot revoke self")?;
         let mut book = self.node.book.lock().unwrap();
         book.remove(id);
+        self.node.channels.invalidate(id);
         self.node.sent.lock().unwrap().remove(id);
         let result = self.node.save_contact(id, None);
         drop(book);
@@ -536,6 +541,7 @@ impl Peer {
 impl Drop for Peer {
     fn drop(&mut self) {
         self.node.stop.store(true, Ordering::Release);
+        self.node.channels.shutdown();
         if let Some(w) = self.watchdog.take() {
             w.thread().unpark();
             let _ = w.join();

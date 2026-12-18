@@ -10,6 +10,7 @@ struct Session {
     std::string local_artifact;
     uint64_t generation = 0, sequence = 0, request = 0;
     std::unique_ptr<Stage> stage;
+    std::unique_ptr<llama_model, decltype(&llama_model_free)> vocabulary{nullptr, llama_model_free};
     Range span{};
     size_t budget = 1024 * MiB;
     TransferDevice gpu;
@@ -52,15 +53,17 @@ struct Session {
             check(!stage && !local_artifact.empty() && f.bytes && f.bytes <= 65536,
                   "tokenizer input");
             shape(3, 1, f.bytes);
-            auto mp = llama_model_default_params();
-            mp.vocab_only = true;
-            mp.n_gpu_layers = 0;
-            std::unique_ptr<llama_model, decltype(&llama_model_free)> model(
-                llama_model_load_from_file(local_artifact.c_str(), mp), llama_model_free);
-            check(bool(model), "tokenizer load");
-            const int n =
-                llama_tokenize(llama_model_get_vocab(model.get()), static_cast<char *>(data),
-                               int(f.bytes), nullptr, 0, false, true);
+            if (!vocabulary) {
+                auto mp = llama_model_default_params();
+                mp.vocab_only = true;
+                mp.n_gpu_layers = 0;
+                vocabulary.reset(llama_model_load_from_file(local_artifact.c_str(), mp));
+                check(bool(vocabulary), "tokenizer load");
+            }
+            const int n = llama_tokenize(llama_model_get_vocab(vocabulary.get()),
+                                         static_cast<char *>(data), int(f.bytes), nullptr, 0,
+                                         false, true);
+            std::memset(data, 0, f.bytes);
             check(n < 0 && n >= -65536, "token count");
             f.aux = uint64_t(-n);
             f.type = f.rows = f.cols = f.bytes = 0;
@@ -80,6 +83,7 @@ struct Session {
             check(!stage && f.bytes && f.bytes <= 32768 && !std::memchr(data, 0, f.bytes),
                   "local artifact");
             shape(3, 1, f.bytes);
+            vocabulary.reset();
             local_artifact.assign(static_cast<char *>(data), f.bytes);
             f.type = f.rows = f.cols = f.bytes = 0;
             break;

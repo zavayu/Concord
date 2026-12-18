@@ -118,6 +118,23 @@ pub struct ParkedWorker(Session);
 // pointer in a worker points into its process-wide mapping, owned by its slot.
 // The last exchange has completed and ownership moves exclusively on resume.
 unsafe impl Send for ParkedWorker {}
+/// A single CPU process bound to a local vocabulary. No stage weights or KV.
+pub struct VocabularyWorker(ParkedWorker);
+impl VocabularyWorker {
+    pub fn new(path: &std::path::Path) -> io::Result<Self> {
+        let mut worker = Session::worker()?;
+        worker.local_artifact(path)?;
+        Ok(Self(ParkedWorker(worker)))
+    }
+    pub fn count(&mut self, prompt: &str) -> io::Result<usize> {
+        self.0.0.count_chat(prompt)
+    }
+    #[cfg(feature = "fault-tests")]
+    pub fn test_kill(&mut self) -> io::Result<()> {
+        self.0.0.test_kill()
+    }
+}
+
 /// A dedicated process with no model or KV state. Every read queries the backend.
 pub struct DeviceProbe {
     worker: ParkedWorker,

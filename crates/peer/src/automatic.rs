@@ -309,13 +309,7 @@ impl Scheduler {
         let result = if id == peer.id() {
             peer.node.inspect_artifact(id, artifact)?
         } else {
-            let mut p = peer.node.dial(id)?;
-            p.send(Msg::Inspect(artifact))?;
-            let Msg::Inspection(reply) = p.recv()? else {
-                return Err("invalid inspection".into());
-            };
-            peer.node.contact(id)?;
-            reply.map(|pair| *pair)
+            peer.node.remote_inspection(id, artifact)?
         };
         let Some((inv, r)) = result else {
             return Ok(None);

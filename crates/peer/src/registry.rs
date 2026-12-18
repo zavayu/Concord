@@ -352,6 +352,7 @@ impl Peer {
         self.node.save_rules(&rules)?;
         *active = rules;
         drop(active);
+        self.node.counting.lock().unwrap().take();
         self.evict_idle();
         self.node.qualified.lock().unwrap().clear();
         Ok(())
@@ -437,6 +438,7 @@ impl Node {
         let (catalog, stats) =
             Catalog::scan(roots.unwrap_or(&previous.roots), &self.models, &previous)?;
         *self.catalog.lock().unwrap() = Some(catalog);
+        self.counting.lock().unwrap().take();
         self.sweep_idle(true);
         Ok(stats)
     }
@@ -521,7 +523,47 @@ impl Peer {
     }
 }
 
+const VOCAB_IDLE: Duration = Duration::from_secs(60);
+pub(super) struct Vocabulary {
+    entry: Entry,
+    worker: concord_runtime::VocabularyWorker,
+    used: Instant,
+    checked: Instant,
+}
 impl Node {
+    // Leave room for the largest admitted stage even if the next request
+    // changes models. Physical free RAM already excludes a resident worker.
+    fn spare_vocabulary_ram(&self) -> bool {
+        let (ram, battery) = host::observe();
+        let limits = self.limits_for(ram, battery, None);
+        if limits.battery || limits.host.free.is_none() {
+            return false;
+        }
+        self.models.iter().all(|&model| {
+            let full = Span {
+                peer: self.id.clone(),
+                begin: 0,
+                end: 24,
+                pool: self.pool,
+            };
+            full.demand(model)
+                .is_ok_and(|d| limits.host.available(0, 0) >= d.host + (192 << 20))
+        })
+    }
+    pub(super) fn sweep_vocabulary(&self) {
+        if let Ok(mut cache) = self.counting.try_lock()
+            && let Some(v) = cache.as_mut()
+        {
+            if v.used.elapsed() >= VOCAB_IDLE {
+                cache.take();
+            } else if v.checked.elapsed() >= Duration::from_secs(2) {
+                v.checked = Instant::now();
+                if !self.spare_vocabulary_ram() || !v.entry.current() {
+                    cache.take();
+                }
+            }
+        }
+    }
     pub(super) fn count_prompt(
         &self,
         caller: &str,
@@ -532,7 +574,7 @@ impl Node {
         let entry = self
             .resolve(artifact, caller)?
             .ok_or("tokenizer requires registry")?;
-        let _single =
+        let mut cache =
             self.counting
                 .try_lock()
                 .map_err(|e| -> Box<dyn std::error::Error + Send + Sync> {
@@ -543,13 +585,34 @@ impl Node {
                 })?;
         let pinned = open(&entry.root, &entry.path)?;
         ensure(stamp(&pinned)? == entry.stamp, "changed tokenizer")?;
+        let mut retain = None;
         let n = if let Some(n) = self.warm_count(caller, artifact, text)? {
+            if caller == self.id {
+                cache.take();
+            }
             n
         } else {
-            let mut session = Session::worker()?;
-            session.local_artifact(&entry.path)?;
-            let n = session.count_chat(text)?;
-            session.shutdown()?;
+            // Remote callers cannot allocate a retained vocabulary or reuse a local session.
+            let local = caller == self.id;
+            let prior = if local {
+                cache
+                    .take()
+                    .filter(|v| v.entry == entry && v.used.elapsed() < VOCAB_IDLE)
+            } else {
+                None
+            };
+            let (n, worker) =
+                match prior.and_then(|mut v| v.worker.count(text).ok().map(|n| (n, v.worker))) {
+                    Some(pair) => pair,
+                    None => {
+                        let mut worker = concord_runtime::VocabularyWorker::new(&entry.path)?;
+                        let n = worker.count(text)?;
+                        (n, worker)
+                    }
+                };
+            if local && self.spare_vocabulary_ram() {
+                retain = Some(worker);
+            }
             n
         };
         self.contact(caller)?;
@@ -558,6 +621,71 @@ impl Node {
                 && stamp(&pinned)? == entry.stamp,
             "tokenizer withdrawn",
         )?;
+        if let Some(worker) = retain {
+            let now = Instant::now();
+            *cache = Some(Vocabulary {
+                entry,
+                worker,
+                used: now,
+                checked: now,
+            });
+        }
         Ok(n)
+    }
+}
+
+#[cfg(test)]
+mod vocabulary_tests {
+    use super::*;
+    #[test]
+    #[ignore = "requires pinned model and rebuilt CPU worker"]
+    fn local_vocabulary_lifecycle() -> Result<()> {
+        let q = Artifact::Qwen;
+        let a = Peer::start(vec![q], true)?;
+        let roots = [PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../models")];
+        a.reconcile(&roots)?;
+        let count = |s| a.node.count_prompt(a.id(), q, s);
+        let ocean = "Write a paragraph about the ocean and its wildlife.";
+        let mut fresh = vec![];
+        let mut reused = vec![];
+        for _ in 0..4 {
+            a.node.counting.lock().unwrap().take();
+            let start = Instant::now();
+            assert_eq!(count(ocean)?, 39);
+            fresh.push(start.elapsed().as_micros());
+            for _ in 0..5 {
+                let start = Instant::now();
+                assert_eq!(count(ocean)?, 39);
+                reused.push(start.elapsed().as_micros());
+            }
+            assert_ne!(count("Hello")?, 39);
+        }
+        println!("tokenizer_us fresh={fresh:?} reused={reused:?}");
+        a.node
+            .counting
+            .lock()
+            .unwrap()
+            .as_mut()
+            .unwrap()
+            .worker
+            .test_kill()?;
+        assert_eq!(count(ocean)?, 39);
+        a.node.counting.lock().unwrap().as_mut().unwrap().used -= VOCAB_IDLE;
+        a.node.sweep_vocabulary();
+        assert!(a.node.counting.lock().unwrap().is_none());
+        count(ocean)?;
+        a.reconcile(&roots)?;
+        assert!(a.node.counting.lock().unwrap().is_none());
+        let mut low = Limits::default();
+        low.host.cap = 420 << 20;
+        a.configure_limits(low)?;
+        assert_eq!(count(ocean)?, 39);
+        assert!(a.node.counting.lock().unwrap().is_none());
+        a.configure_limits(Limits::default())?;
+        count(ocean)?;
+        a.set_rules(vec![(q, Sharing::Disabled)])?;
+        assert!(count(ocean).is_err());
+        assert!(a.node.counting.lock().unwrap().is_none());
+        Ok(())
     }
 }
