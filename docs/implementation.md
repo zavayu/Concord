@@ -1,6 +1,6 @@
 # Concord implementation plan
 
-Revision 0.9 · 2026-12-17 · M0 through M3 passed locally. M4 capacity remains open. M5 passed the peer-library exit checks. [M6](m6.md#m6-disposition) met its implementation exit criteria. Laptop-origin warm regret was 16.9%, above the 15% investigation threshold. [M7](m7.md) is in progress. The experimental API and CLI passed same-OS SDK tests on Windows and Linux under WSL. The [IPC spike](../ipc-bench/README.md) is evidence for M2 only. The [archived Python results](retirement.md) are a historical comparison.
+Revision 0.9 · 2026-12-17 · M0 through M3 passed locally. M4 capacity remains open. M5 passed the peer-library exit checks. [M6](m6.md#m6-disposition) met its implementation exit criteria. Laptop-origin warm regret was 16.9%, above the 15% investigation threshold. [M7](m7.md) is in progress. The experimental API and CLI passed same-OS SDK tests on Windows and Linux under WSL. Both Windows coordinators passed the physical CLI and HTTP service trial. The [IPC spike](../ipc-bench/README.md) is evidence for M2 only. The [archived Python results](retirement.md) are a historical comparison.
 
 Use [C1–C7](specification.md) as product requirements and [contracts](contracts.md) for behavior. Work in small, reviewable commits. For each milestone record revision, dependencies, commands, test results, raw local evidence location, sanitized summary, failures and unresolved platform gaps. Change a gate only through a documented decision. Dates depend on hardware access and upstream integration.
 
