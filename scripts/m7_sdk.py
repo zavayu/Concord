@@ -98,6 +98,8 @@ def main():
         assert text and first.usage.completion_tokens > 0
         a.pair(b)
         b.pair(a)
+        assert b.pin["fingerprint"] in json.loads(a.cli("peers", "list"))
+        assert len(json.loads(a.cli("models", "inspect", MODEL))) == 2
         for mode in ("remote", "partitioned"):
             assert a.chat(mode).choices[0].message.content == text
         stream = list(a.chat("remote", stream=True))

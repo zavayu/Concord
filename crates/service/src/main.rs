@@ -220,8 +220,11 @@ fn main() -> Result<()> {
             if !response.status().is_success() {
                 return Err(body.to_string().into());
             }
-            if let Some(id) = response.headers().get("x-request-id") {
-                body["request_id"] = json!(id.to_str()?);
+            // Qualification, discovery and inventory commands return bare arrays.
+            if let (Some(object), Some(id)) =
+                (body.as_object_mut(), response.headers().get("x-request-id"))
+            {
+                object.insert("request_id".into(), json!(id.to_str()?));
             }
             Ok(body)
         };
