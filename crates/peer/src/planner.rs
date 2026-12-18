@@ -261,7 +261,13 @@ impl<F: Fn(&[Span]) -> Result<()>> Search<'_, F> {
             let units = blocks * 10 + u64::from(s.begin == 0) * 3 + u64::from(s.end == 24) * 27;
             let stage = admission::stage_budget(req.artifact, s.begin, s.end).ok()?;
             let full = admission::stage_budget(req.artifact, 0, 24).ok()?;
-            let cold = rates.startup / 2 + (rates.startup / 2) * stage / full;
+            // GPU first-use kernels dominate small layer changes. Scaling the
+            // whole intercept by bytes rewarded unnecessary one-block CPU splits.
+            let cold = if m.pool.cpu() {
+                rates.startup / 2 + (rates.startup / 2) * stage / full
+            } else {
+                rates.startup
+            };
             let busy = if s.pool.cpu() {
                 (m.cpu_busy.clamp(0., 100.) * 2.) as u64
             } else {

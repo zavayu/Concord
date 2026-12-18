@@ -112,12 +112,30 @@ pub enum Device {
     Vulkan,
     Cuda,
 }
-/// Only a reset process worker can cross threads. Direct FFI state stays thread-local.
+/// Only an idle process worker can cross threads. Direct FFI state stays thread-local.
 pub struct ParkedWorker(Session);
 // SAFETY: construction below excludes direct native pointers. The only raw
 // pointer in a worker points into its process-wide mapping, owned by its slot.
 // The last exchange has completed and ownership moves exclusively on resume.
 unsafe impl Send for ParkedWorker {}
+/// A dedicated process with no model or KV state. Every read queries the backend.
+pub struct DeviceProbe {
+    worker: ParkedWorker,
+}
+impl DeviceProbe {
+    pub fn new(device: Device) -> io::Result<Self> {
+        Ok(Self {
+            worker: ParkedWorker(Session::worker_for(device)?),
+        })
+    }
+    pub fn read(&mut self) -> io::Result<[u64; 2]> {
+        self.worker.0.device_memory()
+    }
+    #[cfg(feature = "fault-tests")]
+    pub fn test_kill(&mut self) -> io::Result<()> {
+        self.worker.0.test_kill()
+    }
+}
 impl ParkedWorker {
     /// Vocabulary lookup only. No forward pass or KV mutation.
     pub fn chat_length(&mut self, prompt: &str) -> io::Result<usize> {

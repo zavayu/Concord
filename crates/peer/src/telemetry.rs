@@ -54,10 +54,17 @@ impl Node {
             Pool::Vulkan => Device::Vulkan,
             Pool::Cuda => Device::Cuda,
         };
-        let mut worker = Session::worker_for(device).ok()?;
-        let reading = worker.device_memory().ok();
-        worker.shutdown().ok()?;
-        reading
+        let mut slot = self.probe.lock().unwrap();
+        for _ in 0..2 {
+            if slot.is_none() {
+                *slot = Some(concord_runtime::DeviceProbe::new(device).ok()?);
+            }
+            if let Ok(reading) = slot.as_mut()?.read() {
+                return Some(reading);
+            }
+            slot.take();
+        }
+        None
     }
     pub(super) fn resources(&self, caller: &str) -> Resources {
         let mut last = self.cpu_sample.lock().unwrap();
@@ -150,7 +157,10 @@ mod tests {
     #[ignore = "requires rebuilt Vulkan worker and GPU"]
     fn vulkan_memory() -> Result<()> {
         let p = Peer::start_on(Pool::Vulkan, vec![], false)?;
+        let first = p.resources(p.id())?;
+        p.node.probe.lock().unwrap().as_mut().unwrap().test_kill()?;
         let r = p.resources(p.id())?;
+        assert_eq!(first.device_total, r.device_total);
         assert!(
             r.device_total.is_some_and(|v| v > 0)
                 && r.device_free.is_some_and(|v| v > 0)

@@ -46,6 +46,8 @@ struct Observation {
     end: u8,
     rows: usize,
     at: Instant,
+    reused: bool,
+    cpu_busy: Option<f64>,
     sample: Sample,
 }
 struct Activity {
@@ -84,6 +86,11 @@ impl Scheduler {
                 || v.battery != r.battery
                 || v.pool != r.pool
                 || v.model != model
+                || v.reused != (r.idle_range == Some((model, v.begin, v.end)))
+                || (r.pool.cpu()
+                    && v.cpu_busy
+                        .zip(r.cpu_busy_percent)
+                        .is_some_and(|(old, new)| (old - new).abs() >= 25.))
                 || bucket(v.rows) != bucket(rows)
                 || v.at.elapsed() > Duration::from_secs(300)
             {
@@ -162,6 +169,8 @@ impl Scheduler {
                 end: span.end,
                 rows: report.prompt_tokens,
                 at: Instant::now(),
+                reused: s.reused,
+                cpu_busy: r.cpu_busy_percent,
                 sample: Sample {
                     load: if s.reused {
                         0
