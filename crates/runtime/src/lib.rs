@@ -304,7 +304,7 @@ impl Session {
                         }
             }
             3 | 12 | 13 => aux > 0 && aux <= self.budget,
-            15 => aux == arg,
+            15 | 20 => aux == arg,
             16 => self.span.is_some() && [t, r, c, n, aux] == [4, 1, 3, 24, 0],
             18 => [t, r, c, n, aux] == [4, 1, 2, 16, 0],
             19 => (1..=65536).contains(&aux) && [t, r, c, n] == [0; 4],
@@ -430,14 +430,62 @@ impl Session {
         let (_, v) = self.command(4, [3, 1, text.len() as u64], text.as_bytes(), [0; 3])?;
         Ok(bytemuck::pod_collect_to_vec(&v))
     }
+    pub fn sample_with(&mut self, temperature: f32, top_p: f32, seed: u32) -> io::Result<()> {
+        self.command(
+            20,
+            [0; 3],
+            &[],
+            [
+                temperature.to_bits() as u64,
+                top_p.to_bits() as u64,
+                seed as u64,
+            ],
+        )?;
+        Ok(())
+    }
     fn chat_text(prompt: &str) -> io::Result<String> {
         if prompt.contains("<|") || prompt.len() > 60000 {
             return Err(bad("invalid prompt"));
         }
-        let text = format!(
-            "<|im_start|>system\nYou are Qwen, created by Alibaba Cloud. You are a helpful assistant.<|im_end|>\n<|im_start|>user\n{prompt}<|im_end|>\n<|im_start|>assistant\n"
-        );
+        let default = "You are Qwen, created by Alibaba Cloud. You are a helpful assistant.";
+        let mut text = String::new();
+        let mut turn = |role: &str, content: &str| -> io::Result<()> {
+            if content.contains("<|") || content.contains('\0') {
+                return Err(bad("invalid message"));
+            }
+            text.push_str(&format!("<|im_start|>{role}\n{content}<|im_end|>\n"));
+            Ok(())
+        };
+        if let Some(data) = prompt.strip_prefix('\0') {
+            let messages: Vec<(String, String)> =
+                serde_json::from_str(data).map_err(|_| bad("invalid conversation"))?;
+            let offset = usize::from(messages.first().is_some_and(|m| m.0 == "system"));
+            if messages.len() > 256 || (messages.len() - offset).is_multiple_of(2) {
+                return Err(bad("expected final user turn"));
+            }
+            turn("system", if offset == 1 { &messages[0].1 } else { default })?;
+            for (i, (role, content)) in messages[offset..].iter().enumerate() {
+                if role != if i % 2 == 0 { "user" } else { "assistant" } {
+                    return Err(bad("turn order"));
+                }
+                turn(role, content)?;
+            }
+        } else {
+            turn("system", default)?;
+            turn("user", prompt)?;
+        }
+        text.push_str("<|im_start|>assistant\n");
+        if text.len() > 65536 {
+            return Err(bad("conversation too large"));
+        }
         Ok(text)
+    }
+    /// Encode validated, typed turns for the peer prompt field. Plain user text
+    /// is never spliced into template markers.
+    pub fn conversation(messages: &[(String, String)]) -> io::Result<String> {
+        let prompt = format!("\0{}", serde_json::to_string(messages)?);
+        Self::chat_text(&prompt)?;
+        Ok(prompt)
     }
     pub fn count_chat(&mut self, prompt: &str) -> io::Result<usize> {
         let text = Self::chat_text(prompt)?;

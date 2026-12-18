@@ -18,14 +18,61 @@ impl std::fmt::Display for QueueError {
     }
 }
 impl std::error::Error for QueueError {}
+#[derive(Clone, Copy, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Sampling {
+    pub temperature: f32,
+    pub top_p: f32,
+    pub seed: u32,
+}
+impl Default for Sampling {
+    fn default() -> Self {
+        Self {
+            temperature: 0.,
+            top_p: 1.,
+            seed: 42,
+        }
+    }
+}
+impl Sampling {
+    pub fn validate(self) -> Result<()> {
+        ensure(
+            (self.temperature == 0. || (0.0001..=2.).contains(&self.temperature))
+                && self.top_p > 0.
+                && self.top_p <= 1.
+                && self.seed != u32::MAX,
+            "invalid sampling",
+        )
+    }
+    pub(super) fn apply(self, w: &mut Session) -> Result<()> {
+        if self.temperature > 0. {
+            w.sample_with(self.temperature, self.top_p, self.seed)?;
+        }
+        Ok(())
+    }
+}
 #[derive(Clone)]
 pub struct QueueOptions {
+    pub sampling: Sampling,
+    pub mode: Option<Mode>,
+    pub allowed_peers: Option<HashSet<String>>,
+    pub context: usize,
+    pub chosen: Arc<Mutex<Option<Mode>>>,
+    pub finish: Arc<AtomicBool>,
+    pub eos: Arc<AtomicBool>,
     pub deadline: Instant,
     pub cancelled: Arc<AtomicBool>,
 }
 impl QueueOptions {
     pub fn until(deadline: Instant) -> Self {
         Self {
+            sampling: Sampling::default(),
+            mode: None,
+            allowed_peers: None,
+            context: 2048,
+            chosen: Default::default(),
+            finish: Default::default(),
+            eos: Default::default(),
             deadline,
             cancelled: Arc::new(false.into()),
         }
@@ -33,7 +80,11 @@ impl QueueOptions {
     pub fn cancel(&self) {
         self.cancelled.store(true, Ordering::Release);
     }
-    pub(super) fn check(&self) -> Result<()> {
+    pub(super) fn stopped(&self, eos: bool) -> bool {
+        self.eos.store(eos, Ordering::Release);
+        self.finish.load(Ordering::Acquire)
+    }
+    pub fn check(&self) -> Result<()> {
         if self.cancelled.load(Ordering::Acquire) {
             return Err(QueueError::Cancelled.into());
         }

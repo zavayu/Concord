@@ -342,8 +342,17 @@ impl Scheduler {
     ) -> Result<View> {
         let inspection = Instant::now();
         let mut ids: Vec<_> = peer.node.book.lock().unwrap().keys().cloned().collect();
+        ids.retain(|id| {
+            id == peer.id()
+                || (opts.mode != Some(Mode::Local)
+                    && opts
+                        .allowed_peers
+                        .as_ref()
+                        .is_none_or(|set| set.contains(id)))
+        });
         ids.sort_by_key(|id| (id != peer.id(), id.clone()));
         let mut view = View {
+            mode: opts.mode,
             limited: ids.len() > MAX_PEERS,
             ..Default::default()
         };
@@ -473,6 +482,11 @@ impl Scheduler {
             (1..=512).contains(&limit) && prompt.len() <= 60000 && !prompt.contains("<|"),
             "invalid automatic request",
         )?;
+        options.sampling.validate()?;
+        ensure(
+            options.context <= 2048 && options.context > limit,
+            "context exceeded",
+        )?;
         let (predicted_tokens, session_observations) = self.forecast(session, artifact, limit);
         let mut count = None;
         let mut tokenizer = String::new();
@@ -490,14 +504,17 @@ impl Scheduler {
                 count.is_none().then_some(prompt),
             )?;
             if let Some(n) = view.local_count {
-                ensure((1..=2048 - limit).contains(&n), "context exceeded")?;
+                ensure(
+                    (1..=options.context - limit).contains(&n),
+                    "context exceeded",
+                )?;
                 count = Some(n);
                 tokenizer = peer.id().to_owned();
             }
             let mut req = Request {
                 origin: peer.id(),
                 artifact,
-                rows: count.unwrap_or((prompt.len() / 4 + 24).min(2048 - limit)),
+                rows: count.unwrap_or((prompt.len() / 4 + 24).min(options.context - limit)),
                 limit: predicted_tokens,
             };
             if count.is_none() {
@@ -541,7 +558,10 @@ impl Scheduler {
                     );
                     delay = (delay * 2).min(Duration::from_millis(100));
                 };
-                ensure((1..=2048 - limit).contains(&n), "context exceeded")?;
+                ensure(
+                    (1..=options.context - limit).contains(&n),
+                    "context exceeded",
+                )?;
                 req.rows = n;
                 count = Some(n);
                 phases.tokenizer_us += elapsed(counting);
@@ -554,6 +574,7 @@ impl Scheduler {
             options.check()?;
             let mut emitted = false;
             let mut callback_us = 0;
+            *options.chosen.lock().unwrap() = Some(choice.mode);
             let result = peer.generate_queued(
                 artifact,
                 choice.stages.clone(),
@@ -613,6 +634,7 @@ pub struct AutoRequest<'a> {
 
 #[derive(Default)]
 struct View {
+    mode: Option<Mode>,
     local_count: Option<usize>,
     snapshot: Snapshot,
     readings: HashMap<String, Resources>,
@@ -645,12 +667,21 @@ impl View {
             m.samples = scheduler.collect_samples(&m.id, &self.readings[&m.id], req);
         }
         let validate = |spans: &[Span]| -> Result<()> {
+            let mode = if spans.len() > 1 {
+                Mode::Partitioned
+            } else if spans[0].peer == p.id() {
+                Mode::Local
+            } else {
+                Mode::Remote
+            };
+            ensure(self.mode.is_none_or(|m| m == mode), "mode restriction")?;
             ensure(failed != Some(spans), "failed prior attempt")?;
             ensure(
                 spans.len() <= 2 || spans.iter().all(|s| s.pool.cpu()),
                 "unqualified GPU chain",
             )?;
             let plan = Plan {
+                sampling: Default::default(),
                 origin: p.id().into(),
                 request: 1,
                 attempt: 1,

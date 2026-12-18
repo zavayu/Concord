@@ -48,6 +48,7 @@ impl Node {
 impl Peer {
     pub(super) fn plan(&self, artifact: Artifact, stages: Vec<Span>, limit: usize) -> Plan {
         Plan {
+            sampling: Default::default(),
             origin: self.id().into(),
             request: self.node.serial.fetch_add(1, Ordering::Relaxed),
             attempt: 1,
@@ -78,11 +79,14 @@ impl Peer {
         mut emit: impl FnMut(i32, &[u8]) -> Result<()>,
     ) -> Result<Report> {
         let start = Instant::now();
-        let plan = self.plan(artifact, stages, limit);
+        let mut plan = self.plan(artifact, stages, limit);
+        if let Some(q) = options {
+            plan.sampling = q.sampling;
+        }
         plan.validate_on(Some(&self.node))?;
         ensure(prompt.len() <= 60000 && !prompt.contains("<|"), "prompt")?;
         if plan.stages.len() == 1 && plan.stages[0].peer == self.id() {
-            return self.local(&plan, prompt, emit, start);
+            return self.local(&plan, prompt, emit, start, options);
         }
         let mut ids: Vec<_> = plan.stages.iter().map(|s| s.peer.clone()).collect();
         ids.sort();
@@ -142,6 +146,9 @@ impl Peer {
         ensure((1..=2048 - limit).contains(&n), "context")?;
         let (mut pos, mut generated, mut token, mut first_us) = (0, 0, None, 0);
         while generated < limit {
+            if let Some(q) = options {
+                q.check()?;
+            }
             let rows = if pos < n { (n - pos).min(512) } else { 1 };
             for (i, c) in links.iter_mut().enumerate() {
                 self.node.contact(&c.peer)?;
@@ -179,7 +186,7 @@ impl Peer {
             emit(piece.id, &piece.text)?;
             generated += 1;
             token = Some(piece.id);
-            if piece.eos {
+            if options.is_some_and(|q| q.stopped(piece.eos)) || piece.eos {
                 break;
             }
         }
@@ -220,6 +227,7 @@ impl Peer {
         prompt: &str,
         mut emit: impl FnMut(i32, &[u8]) -> Result<()>,
         start: Instant,
+        options: Option<&QueueOptions>,
     ) -> Result<Report> {
         let guard = self.node.prepare(plan, &plan.stages[0], true)?;
         guard.commit(guard.generation())?;
@@ -231,6 +239,7 @@ impl Peer {
         ensure(plan.stages[0].pool == pool, "wrong local pool")?;
         let load = Instant::now();
         let (mut w, bytes, reused) = guard.load(plan, &plan.stages[0])?;
+        plan.sampling.apply(&mut w)?;
         guard.running(bytes)?;
         let mut stats = Stats {
             load_us: load.elapsed().as_micros() as u64,
@@ -245,6 +254,9 @@ impl Peer {
         ensure(ids.len() + plan.limit <= 2048, "context")?;
         let (mut generated, mut first_us, mut token) = (0, 0, 0);
         while generated < plan.limit {
+            if let Some(q) = options {
+                q.check()?;
+            }
             self.node.resolve(plan.artifact, self.id())?;
             let rows = if stats.positions < ids.len() {
                 &ids[stats.positions..ids.len().min(stats.positions + 512)]
@@ -273,7 +285,7 @@ impl Peer {
             emit(id, &piece)?;
             generated += 1;
             token = id;
-            if eos {
+            if options.is_some_and(|q| q.stopped(eos)) || eos {
                 break;
             }
         }

@@ -65,28 +65,44 @@ fn protect(bytes: Vec<u8>, encrypt: bool) -> Result<Vec<u8>> {
 fn protect(bytes: Vec<u8>, _: bool) -> Result<Vec<u8>> {
     Ok(bytes)
 }
+pub fn write_credentials(dir: &Path, data: Vec<u8>) -> Result<()> {
+    private_dir(dir)?;
+    let mut f = NamedTempFile::new_in(dir)?;
+    f.write_all(&protect(data, true)?)?;
+    f.as_file().sync_all()?;
+    f.persist_noclobber(dir.join("service.local.bin"))?;
+    Ok(())
+}
+pub fn read_credentials(dir: &Path) -> Result<Vec<u8>> {
+    private_dir(dir)?;
+    protect(fs::read(dir.join("service.local.bin"))?, false)
+}
+fn private_dir(dir: &Path) -> Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
+        fs::DirBuilder::new()
+            .mode(0o700)
+            .recursive(true)
+            .create(dir)?;
+        let m = fs::symlink_metadata(dir)?;
+        // geteuid has no preconditions.
+        ensure(
+            m.uid() == unsafe { libc::geteuid() } && m.permissions().mode() & 0o077 == 0,
+            "private owner-only directory required",
+        )?;
+    }
+    #[cfg(windows)]
+    fs::create_dir_all(dir)?;
+    ensure(
+        fs::symlink_metadata(dir)?.is_dir(),
+        "invalid state directory",
+    )?;
+    Ok(())
+}
 impl Store {
     fn open(dir: &Path) -> Result<Self> {
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
-            fs::DirBuilder::new()
-                .mode(0o700)
-                .recursive(true)
-                .create(dir)?;
-            let m = fs::symlink_metadata(dir)?;
-            // geteuid has no preconditions.
-            ensure(
-                m.uid() == unsafe { libc::geteuid() } && m.permissions().mode() & 0o077 == 0,
-                "private owner-only directory required",
-            )?;
-        }
-        #[cfg(windows)]
-        fs::create_dir_all(dir)?;
-        ensure(
-            fs::symlink_metadata(dir)?.is_dir(),
-            "invalid state directory",
-        )?;
+        private_dir(dir)?;
         let lock = File::options()
             .create(true)
             .truncate(false)

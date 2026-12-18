@@ -339,6 +339,16 @@ impl Node {
     }
 }
 impl Peer {
+    pub fn rules(&self) -> Vec<(Artifact, Sharing)> {
+        self.node.rules.lock().unwrap().clone()
+    }
+    pub fn visible_inventory(&self, id: &str) -> Result<Inventory> {
+        if id == self.id() {
+            self.node.inventory(id)
+        } else {
+            self.sync_inventory(id, None)
+        }
+    }
     pub fn set_rules(&self, rules: Vec<(Artifact, Sharing)>) -> Result<()> {
         for (a, r) in &rules {
             ensure(self.node.models.contains(a), "unknown model")?;

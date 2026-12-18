@@ -156,6 +156,9 @@ impl Node {
         guard.check()?;
         let load = Instant::now();
         let (mut worker, bytes, reused) = guard.load(&plan, span)?;
+        if span.end == 24 {
+            plan.sampling.apply(&mut worker)?;
+        }
         guard.running(bytes)?;
         let mut stats = Stats {
             load_us: load.elapsed().as_micros() as u64,

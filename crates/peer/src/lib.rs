@@ -22,7 +22,8 @@ pub use automatic::{AutoRequest, AutomaticReport, PlanningError, PlanningTimes, 
 mod admission;
 pub use admission::{Budget, Demand, Limits, Phase, PoolStatus};
 mod queue;
-pub use queue::{QueueError, QueueOptions};
+pub use queue::{QueueError, QueueOptions, Sampling};
+pub use state::{read_credentials, write_credentials};
 mod capacity;
 mod registry;
 mod residency;
@@ -93,7 +94,7 @@ impl Artifact {
             Self::Tied => Model::Tied,
         }
     }
-    fn digest(self) -> String {
+    pub fn digest(self) -> String {
         static INDEX: std::sync::LazyLock<serde_json::Value> = std::sync::LazyLock::new(|| {
             serde_json::from_str(include_str!("../../../fixtures/m0.json")).unwrap()
         });
@@ -136,6 +137,7 @@ pub struct Span {
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Plan {
+    sampling: Sampling,
     origin: String,
     request: u64,
     attempt: u32,
@@ -154,6 +156,7 @@ impl Plan {
         self.validate_on(None)
     }
     fn validate_on(&self, node: Option<&Node>) -> Result<()> {
+        self.sampling.validate()?;
         ensure(
             self.abi == abi(&self.stages)
                 && self.attempt == 1
@@ -478,6 +481,12 @@ impl Peer {
         };
         me.enroll(me.contact(), me.id())?;
         Ok(me)
+    }
+    pub fn ids(&self) -> Vec<String> {
+        self.node.book.lock().unwrap().keys().cloned().collect()
+    }
+    pub fn conversation(messages: &[(String, String)]) -> Result<String> {
+        Ok(Session::conversation(messages)?)
     }
     pub fn incarnation(&self) -> u64 {
         self.node.epoch

@@ -1,5 +1,5 @@
 use super::*;
-pub const VERSION: u16 = 5;
+pub const VERSION: u16 = 6;
 const MAX: usize = 96 * 1024;
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

@@ -11,6 +11,7 @@ struct Session {
     uint64_t generation = 0, sequence = 0, request = 0;
     std::unique_ptr<Stage> stage;
     std::unique_ptr<llama_model, decltype(&llama_model_free)> vocabulary{nullptr, llama_model_free};
+    std::unique_ptr<llama_sampler, decltype(&llama_sampler_free)> sampler{nullptr, llama_sampler_free};
     Range span{};
     size_t budget = 1024 * MiB;
     TransferDevice gpu;
@@ -46,9 +47,30 @@ struct Session {
             f.op != Transfer && f.op != Scores && f.op != LocalArtifact && f.op != CountChat)
             shape(0, 0, 0);
         if (f.op != Load && f.op != LoadVulkan && f.op != LoadCuda && f.op != Inspect &&
-            f.op != Budget && f.op != DeviceMemory)
+            f.op != Budget && f.op != DeviceMemory && f.op != ConfigureSampler)
             check(!f.first && !f.end && !f.aux, "reserved");
         switch (f.op) {
+        case ConfigureSampler: {
+            check(stage && span.head() && f.first <= UINT32_MAX && f.end <= UINT32_MAX &&
+                      f.aux < UINT32_MAX,
+                  "sampler");
+            auto decode = [](uint32_t bits) {
+                float value;
+                std::memcpy(&value, &bits, sizeof(value));
+                return value;
+            };
+            const auto temperature = decode(uint32_t(f.first));
+            const auto top_p = decode(uint32_t(f.end));
+            check(temperature >= 0.0001f && temperature <= 2 && top_p > 0 && top_p <= 1,
+                  "sampling range");
+            sampler.reset(llama_sampler_chain_init(llama_sampler_chain_default_params()));
+            check(bool(sampler), "sampler allocation");
+            llama_sampler_chain_add(sampler.get(), llama_sampler_init_temp(temperature));
+            if (top_p < 1)
+                llama_sampler_chain_add(sampler.get(), llama_sampler_init_top_p(top_p, 1));
+            llama_sampler_chain_add(sampler.get(), llama_sampler_init_dist(uint32_t(f.aux)));
+            break;
+        }
         case CountChat: {
             check(!stage && !local_artifact.empty() && f.bytes && f.bytes <= 65536,
                   "tokenizer input");
@@ -173,6 +195,18 @@ struct Session {
                 output(2, 1, vocab, values.data());
             else if (span.head()) {
                 auto id = greedy(values, vocab);
+                if (sampler) {
+                    std::vector<llama_token_data> tokens;
+                    tokens.reserve(vocab);
+                    for (int i = 0; i < vocab; ++i)
+                        tokens.push_back({i, values[i], 0});
+                    llama_token_data_array candidates{tokens.data(), tokens.size(), -1, false};
+                    llama_sampler_apply(sampler.get(), &candidates);
+                    check(candidates.selected >= 0 &&
+                              size_t(candidates.selected) < candidates.size,
+                          "sampling failed");
+                    id = candidates.data[candidates.selected].id;
+                }
                 output(1, 1, 1, &id);
             } else
                 output(2, f.rows, width, values.data());
@@ -185,6 +219,7 @@ struct Session {
             break;
         case Reset:
             check(bool(stage), "unloaded");
+            sampler.reset();
             stage->reset_sequence();
             break;
         case Unload:
@@ -193,6 +228,7 @@ struct Session {
             ++request;
             [[fallthrough]];
         case Shutdown:
+            sampler.reset();
             stage.reset();
             break;
         default:
