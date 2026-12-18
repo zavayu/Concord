@@ -146,7 +146,22 @@ pub(super) fn run(
                         (true, false) => "dl",
                         (false, false) => "ld",
                     };
-                    costs = json!({"plan":out.planning_us,"phases":out.phases,"remote_adjustment_us":best.remote_adjustment_us,"prediction":best.total_us,"error":out.prediction_error_us,"network":best.network_us,"candidates":decision.candidates,"calibrated":best.calibrated_stages,"fallbacks":out.fallbacks,"truncated":decision.truncated});
+                    // Preserve the alternative estimate without exporting peer identities.
+                    let runner_up = decision.runner_up.as_ref().map(|other| json!({
+                        "mode":other.mode, "desktop_first":other.stages[0].peer==hosts[0],
+                        "prediction":other.total_us, "network":other.network_us,
+                        "calibrated":other.calibrated_stages, "uncertainty":other.uncertainty_us,
+                        "remote_adjustment_us":other.remote_adjustment_us
+                    }));
+                    costs = json!({
+                        "plan":out.planning_us, "phases":out.phases,
+                        "remote_adjustment_us":best.remote_adjustment_us,
+                        "prediction":best.total_us, "error":out.prediction_error_us,
+                        "network":best.network_us, "uncertainty":best.uncertainty_us,
+                        "candidates":decision.candidates, "calibrated":best.calibrated_stages,
+                        "fallbacks":out.fallbacks, "truncated":decision.truncated,
+                        "runner_up":runner_up
+                    });
                     if decision.truncated || decision.candidates < 2 || out.fallbacks != 0 {
                         return Err("incomplete competition".into());
                     }

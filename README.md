@@ -2,7 +2,7 @@
 
 Concord is a distributed inference engine for running a chosen language model across trusted computers. The client connects to its own machine. Concord decides whether to use local hardware, another computer, or a layer split across several peers.
 
-**Status · M6 automatic placement underway, M4 capacity open.** Concord runs Qwen CPU, desktop Vulkan and laptop CUDA stages. Laptop AC and battery checks passed. Independent workers exchange activations over authenticated connections. Small-model Vulkan/CUDA decoding passed in both orders at qualified cuts. The 32B model passed on the physical pair with both CPUs and desktop Vulkan. The tested 32B CUDA placements failed numerical checks. Both coordinators chose the desktop for every warm request, even when the laptop became faster locally. Planning overhead exceeded the investigation threshold. Combined capacity, scheduler performance and the public API and CLI remain open.
+**Status · M6 implementation complete, M4 capacity open.** Concord runs Qwen CPU, desktop Vulkan and laptop CUDA stages. Laptop AC and battery checks passed. Independent workers exchange activations over authenticated connections. Small-model Vulkan/CUDA decoding passed in both orders at qualified cuts. The 32B model passed on the physical pair with both CPUs and desktop Vulkan. The tested 32B CUDA placements failed numerical checks. The automatic planner runs local, remote and split requests. Both physical coordinators met the cold performance target. Laptop-origin warm requests were 16.9% slower than the fastest manual control. Combined capacity and the public API and CLI remain open.
 
 ## Start here
 
@@ -27,7 +27,7 @@ Concord is a distributed inference engine for running a chosen language model ac
 
 The specification governs product behavior. The contracts refine it. The plan tracks delivery. Change these together when a decision changes. Historical documents describe only their tagged revision.
 
-**Next engineering task** — Run the [short physical recheck](docs/m6.md#next-physical-check) for connection reuse, token counting and adaptation to remote delays. The [kernel investigation](docs/m4-drift.md) is closed. M4 still needs a qualifying two-GPU 32B route and a larger model that fits only when at least two peers contribute memory.
+**Next engineering task** — Begin [M7 service and client integration](docs/implementation.md). Track the [warm laptop placement miss](docs/m6.md#m6-disposition) alongside that work. The [kernel investigation](docs/m4-drift.md) is closed. M4 still needs a qualifying two-GPU 32B route and a larger model that fits only when at least two peers contribute memory.
 
 ## Contributing
 

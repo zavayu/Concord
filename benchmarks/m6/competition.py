@@ -6,7 +6,45 @@ from statistics import median
 import sys
 
 
+def paired_rounds(by_arm, selected):
+    """Compare equal-round controls. Runs in each round are sequential."""
+    n = len(selected)
+    controls = ("desktop", "laptop")
+    assert all(len(by_arm[arm]) == n for arm in (*controls, "auto"))
+    assert set(selected) <= set(controls)
+    missed = [i + 1 for i, pick in enumerate(selected)
+              if by_arm[pick][i] > min(by_arm[arm][i] for arm in controls)]
+    switches = sum(a != b for a, b in zip(selected, selected[1:]))
+    print("rounds with a faster alternative", missed, "switches", switches,
+          "totals ms", {k: round(sum(v), 2) for k, v in by_arm.items()})
+
+
+def console_recheck(path):
+    """Cross-check the laptop summary without inventing sub-ms samples."""
+    data = json.loads(path.read_text())
+    assert data["units"] == "milliseconds"
+    print(path.name, "console totals approximate")
+    for state, n in (("cold", 3), ("warm", 10)):
+        trial = data[state]
+        assert len(trial["selected"]) == n
+        times = trial["median"]
+        by_arm = {arm: trial[arm] for arm in ("desktop", "laptop", "auto")}
+        for arm, values in by_arm.items():
+            assert all(isinstance(v, int) and v > 0 for v in values)
+            assert 0 <= times[arm] - median(values) <= 1
+        best = min(("desktop", "laptop"), key=times.get)
+        # The original audit computed the percentage before rounding the medians.
+        pct = trial["reported_percent"]
+        low = 100 * ((times["auto"] - 0.005) / (times[best] + 0.005) - 1)
+        high = 100 * ((times["auto"] + 0.005) / (times[best] - 0.005) - 1)
+        assert low - 0.05 <= pct <= high + 0.05
+        print(state, times, f"vs {best} {pct:+.1f}%")
+        paired_rounds(by_arm, trial["selected"])
+
+
 def audit(path):
+    if path.suffix == ".json":
+        return console_recheck(path)
     rows = [json.loads(line) for line in path.read_text().splitlines()]
     paired = "role" in rows[0]
     header = rows.pop(0) if paired else {}
@@ -54,6 +92,11 @@ def audit(path):
                     assert c["candidates"] >= 2 and not c.get("fallbacks") and not c.get("truncated")
                     assert 0 <= row["wall"] - c["plan"] - c["prediction"] - c["error"]
         auto = [r for r in group if r["arm"] == "auto"]
+        if recheck:
+            ordered = sorted(group, key=lambda r: r["round"])
+            paired_rounds({arm: [r["wall"]/1000 for r in ordered if r["arm"] == arm]
+                           for arm in arms + ["auto"]},
+                          [r["selected"] for r in ordered if r["arm"] == "auto"])
         plan = median(r["costs"]["plan"] for r in auto)
         if recheck or any("phases" in r["costs"] for r in auto):
             phases = [r["costs"]["phases"] for r in auto]

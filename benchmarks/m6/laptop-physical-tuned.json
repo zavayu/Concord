@@ -1,0 +1,106 @@
+{
+  "revision": "edf9f8a",
+  "source": "Operator-supplied laptop console output, single-device LAN recheck",
+  "units": "milliseconds",
+  "precision": "CLI round times truncated to whole milliseconds. Summary uses the original audit precision.",
+  "cold": {
+    "desktop": [
+      1703,
+      1582,
+      1604
+    ],
+    "laptop": [
+      2021,
+      2157,
+      2852
+    ],
+    "auto": [
+      2005,
+      1619,
+      1647
+    ],
+    "selected": [
+      "desktop",
+      "desktop",
+      "desktop"
+    ],
+    "median": {
+      "desktop": 1604.35,
+      "laptop": 2157.24,
+      "auto": 1647.86
+    },
+    "planning": 30.5,
+    "absolute_error": 154.9,
+    "phases": {
+      "inspection": 25.38,
+      "links": 0.01,
+      "ranking": 2.23,
+      "tokenizer": 2.46
+    },
+    "reported_percent": 2.7
+  },
+  "warm": {
+    "desktop": [
+      309,
+      218,
+      294,
+      231,
+      231,
+      235,
+      219,
+      301,
+      222,
+      223
+    ],
+    "laptop": [
+      271,
+      282,
+      257,
+      273,
+      269,
+      255,
+      268,
+      256,
+      255,
+      260
+    ],
+    "auto": [
+      451,
+      268,
+      282,
+      284,
+      269,
+      271,
+      265,
+      273,
+      269,
+      266
+    ],
+    "selected": [
+      "laptop",
+      "laptop",
+      "laptop",
+      "laptop",
+      "laptop",
+      "laptop",
+      "laptop",
+      "laptop",
+      "laptop",
+      "laptop"
+    ],
+    "median": {
+      "desktop": 231.34,
+      "laptop": 264.49,
+      "auto": 270.32
+    },
+    "planning": 13.0,
+    "absolute_error": 15.8,
+    "phases": {
+      "inspection": 8.32,
+      "links": 0.01,
+      "ranking": 2.34,
+      "tokenizer": 2.47
+    },
+    "reported_percent": 16.9
+  }
+}
