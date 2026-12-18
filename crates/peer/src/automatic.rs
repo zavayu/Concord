@@ -23,12 +23,23 @@ impl std::fmt::Display for PlanningError {
 }
 impl std::error::Error for PlanningError {}
 
+/// Disjoint coordinator wall times, summed across retries. Inspection includes
+/// parallel inventory and resource queries. Links include cache hits.
+#[derive(Debug, Default, Serialize)]
+pub struct PlanningTimes {
+    pub inspection_us: u64,
+    pub links_us: u64,
+    pub ranking_us: u64,
+    pub tokenizer_us: u64,
+}
+
 #[derive(Debug, Serialize)]
 pub struct AutomaticReport {
     pub decision: Decision,
     pub actual: Report,
     pub predicted_tokens: usize,
     pub planning_us: u64,
+    pub phases: PlanningTimes,
     pub completion_us: u64,
     pub prediction_error_us: i128,
     pub tokenizer: String,
@@ -250,7 +261,14 @@ impl Scheduler {
         )?;
         Ok(Some(r))
     }
-    fn discover(&self, peer: &Peer, artifact: Artifact, opts: &QueueOptions) -> Result<View> {
+    fn discover(
+        &self,
+        peer: &Peer,
+        artifact: Artifact,
+        opts: &QueueOptions,
+        phases: &mut PlanningTimes,
+    ) -> Result<View> {
+        let inspection = Instant::now();
         let mut ids: Vec<_> = peer.node.book.lock().unwrap().keys().cloned().collect();
         ids.sort_by_key(|id| (id != peer.id(), id.clone()));
         let mut view = View {
@@ -270,6 +288,8 @@ impl Scheduler {
                 })
                 .collect::<Vec<_>>()
         });
+        phases.inspection_us += elapsed(inspection);
+        let links = Instant::now();
         for (id, reading) in ids.into_iter().zip(readings) {
             opts.check()?;
             let r = match reading {
@@ -331,6 +351,7 @@ impl Scheduler {
                 }
             }
         }
+        phases.links_us += elapsed(links);
         Ok(view)
     }
     /// Choose and execute the user's exact artifact. Session keys are optional
@@ -359,10 +380,11 @@ impl Scheduler {
         let mut tokenizer = String::new();
         let mut failed: Option<Vec<Span>> = None;
         let mut planning_us = 0;
+        let mut phases = PlanningTimes::default();
         let mut previous_failure = None;
         for attempt in 0..2 {
             let planning = Instant::now();
-            let mut view = self.discover(peer, artifact, options)?;
+            let mut view = self.discover(peer, artifact, options, &mut phases)?;
             let mut req = Request {
                 origin: peer.id(),
                 artifact,
@@ -370,7 +392,10 @@ impl Scheduler {
                 limit: predicted_tokens,
             };
             if count.is_none() {
+                let rank = Instant::now();
                 let initial = view.choose(peer, self, req, None)?;
+                phases.ranking_us += elapsed(rank);
+                let counting = Instant::now();
                 let first = initial.winner.unwrap().stages.remove(0);
                 tokenizer = if view
                     .readings
@@ -411,8 +436,11 @@ impl Scheduler {
                 ensure((1..=2048 - limit).contains(&n), "context exceeded")?;
                 req.rows = n;
                 count = Some(n);
+                phases.tokenizer_us += elapsed(counting);
             }
+            let rank = Instant::now();
             let decision = view.choose(peer, self, req, failed.as_deref())?;
+            phases.ranking_us += elapsed(rank);
             let choice = decision.winner.as_ref().unwrap();
             planning_us += elapsed(planning);
             options.check()?;
@@ -440,6 +468,7 @@ impl Scheduler {
                     return Ok(AutomaticReport {
                         completion_us,
                         planning_us,
+                        phases,
                         predicted_tokens,
                         tokenizer,
                         session_observations,

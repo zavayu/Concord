@@ -82,6 +82,9 @@ fn worker_loss_before_and_after_emission() -> Result<()> {
         ids.push(id);
         Ok(())
     })?;
+    let t = &r.phases;
+    assert!(t.inspection_us > 0 && t.ranking_us > 0 && t.tokenizer_us > 0);
+    assert!(t.inspection_us + t.links_us + t.ranking_us + t.tokenizer_us <= r.planning_us);
     assert_eq!(r.fallbacks, 1);
     assert_eq!(r.previous_failure, Some(Mode::Remote));
     assert_ne!(r.decision.winner.unwrap().mode, Mode::Remote);

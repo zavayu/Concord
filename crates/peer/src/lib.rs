@@ -17,7 +17,7 @@ use std::{
 mod planner;
 pub use planner::{Choice, Decision, Mode};
 mod automatic;
-pub use automatic::{AutoRequest, AutomaticReport, PlanningError, Scheduler};
+pub use automatic::{AutoRequest, AutomaticReport, PlanningError, PlanningTimes, Scheduler};
 mod admission;
 pub use admission::{Budget, Demand, Limits, Phase, PoolStatus};
 mod queue;

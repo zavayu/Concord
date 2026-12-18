@@ -139,7 +139,7 @@ pub(super) fn run(
                         (true, false) => "dl",
                         (false, false) => "ld",
                     };
-                    costs = json!({"plan":out.planning_us,"prediction":best.total_us,"error":out.prediction_error_us,"network":best.network_us,"candidates":decision.candidates,"calibrated":best.calibrated_stages,"fallbacks":out.fallbacks,"truncated":decision.truncated});
+                    costs = json!({"plan":out.planning_us,"phases":out.phases,"prediction":best.total_us,"error":out.prediction_error_us,"network":best.network_us,"candidates":decision.candidates,"calibrated":best.calibrated_stages,"fallbacks":out.fallbacks,"truncated":decision.truncated});
                     if decision.truncated || decision.candidates < 2 || out.fallbacks != 0 {
                         return Err("incomplete competition".into());
                     }
