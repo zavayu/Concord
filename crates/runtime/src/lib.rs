@@ -187,10 +187,25 @@ impl Session {
         Self::worker_for(Device::Cpu)
     }
     pub fn worker_for(device: Device) -> io::Result<Self> {
-        let dir = match device {
-            Device::Cpu => native(),
-            Device::Vulkan => PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/m4"),
-            Device::Cuda => PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/m4-cuda"),
+        let dir = if cfg!(feature = "bundle") {
+            let exe = std::env::current_exe()?;
+            let pool = match device {
+                Device::Cpu => "cpu",
+                Device::Vulkan => "vulkan",
+                Device::Cuda => "cuda",
+            };
+            exe.parent()
+                .ok_or_else(|| bad("missing executable directory"))?
+                .join("workers")
+                .join(pool)
+        } else {
+            match device {
+                Device::Cpu => native(),
+                Device::Vulkan => PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/m4"),
+                Device::Cuda => {
+                    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/m4-cuda")
+                }
+            }
         };
         let cmd = Command::new(dir.join(format!("concord-worker{}", std::env::consts::EXE_SUFFIX)));
         let mut session = Self::start(Backend::Worker(process::Process::start(cmd)?))?;

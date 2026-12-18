@@ -1,0 +1,96 @@
+"""Assemble a private experimental archive from a locked service and built workers."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1]
+WINDOWS = os.name == "nt"
+EXE = ".exe" if WINDOWS else ""
+BRIDGE = "concord_bridge.dll" if WINDOWS else "libconcord_bridge.so"
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def rust_notices(files, host):
+    metadata = json.loads(subprocess.check_output([
+        "cargo", "metadata", "--locked", "--offline", "--format-version", "1",
+        "--filter-platform", host, "--features", "concord/bundle"]))
+    packages = {p["id"]: p for p in metadata["packages"]}
+    edges = {n["id"]: n["deps"] for n in metadata["resolve"]["nodes"]}
+    todo = [p["id"] for p in packages.values() if p["name"] == "concord"]
+    seen, report = set(), []
+    while todo:
+        key = todo.pop()
+        if key in seen:
+            continue
+        seen.add(key)
+        todo.extend(dep["pkg"] for dep in edges[key]
+                    if any(d["kind"] != "dev" for d in dep["dep_kinds"]))
+        pkg = packages[key]
+        if not pkg["source"]:
+            continue
+        name = pkg["name"] + "-" + pkg["version"]
+        root = Path(pkg["manifest_path"]).parent
+        count = 0
+        for path in root.iterdir():
+            if (path.is_file() and not path.is_symlink()
+                    and path.name.upper().startswith(("LICENSE", "COPYING", "NOTICE"))):
+                files[f"notices/rust/{name}/{path.name}"] = path.read_bytes()
+                count += 1
+        report.append((name, pkg["license"] or "see crate", count))
+    files["notices/rust.tsv"] = ("crate\tdeclared license\troot notice files\n" + "".join(
+        f"{name}\t{license_id}\t{count}\n" for name, license_id, count in sorted(report))).encode()
+
+
+def assemble(vulkan):
+    os.chdir(ROOT)
+    host = next(line.split()[1] for line in subprocess.check_output(
+        ["rustc", "-vV"], text=True).splitlines() if line.startswith("host:"))
+    if host not in ("x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu"):
+        raise RuntimeError("Unsupported build host")
+    subprocess.run(["cargo", "build", "--release", "--locked", "-p", "concord",
+                    "--features", "bundle", "--target-dir", "target/bundle-build"], check=True)
+    name = "concord" + EXE
+    files = {name: (ROOT / "target/bundle-build/release" / name).read_bytes(),
+             "README.md": (ROOT / "docs/m7-install.md").read_bytes(),
+             "Cargo.lock": (ROOT / "Cargo.lock").read_bytes()}
+    workers = {"cpu": "m1"}
+    if vulkan:
+        workers["vulkan"] = "m4"
+    for pool, tree in workers.items():
+        for binary in ("concord-worker" + EXE, BRIDGE):
+            files[f"workers/{pool}/{binary}"] = (ROOT / "target" / tree / binary).read_bytes()
+    patch = ROOT / "native/ranges/qwen2.patch"
+    # CMake names the extraction after the patch bytes on this platform.
+    vendor = ROOT / "target/m1" / ("vendor-" + digest(patch.read_bytes())[:10])
+    files["notices/llama.cpp-b13382/LICENSE"] = (vendor / "LICENSE").read_bytes()
+    for path in (vendor / "licenses").glob("LICENSE*"):
+        files["notices/llama.cpp-b13382/" + path.name] = path.read_bytes()
+    files["notices/qwen2.patch"] = patch.read_bytes()
+    rust_notices(files, host)
+    files["SHA256SUMS"] = "".join(
+        f"{digest(data)}  {path}\n" for path, data in sorted(files.items())).encode()
+    output = ROOT / "target/packages" / f"concord-experimental-{host}-{'-'.join(workers)}.zip"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(output, "w") as archive:
+        for path, data in sorted(files.items()):
+            info = zipfile.ZipInfo(path)
+            info.create_system = 3
+            executable = path == name or path.startswith("workers/")
+            info.external_attr = (0o100755 if executable else 0o100644) << 16
+            archive.writestr(info, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=6)
+    checksum = digest(output.read_bytes())
+    output.with_suffix(".zip.sha256").write_bytes(f"{checksum}  {output.name}\n".encode())
+    print(checksum, output.name)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--vulkan", action="store_true")
+    assemble(parser.parse_args().vulkan)

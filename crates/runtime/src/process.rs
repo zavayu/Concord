@@ -23,7 +23,12 @@ impl Process {
     }
     pub fn start(mut cmd: Command) -> io::Result<Self> {
         let slot = Mapping::new()?;
-        cmd.current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+        if cfg!(feature = "bundle") {
+            let dir = std::path::PathBuf::from(cmd.get_program());
+            cmd.current_dir(dir.parent().ok_or_else(|| bad("worker path"))?);
+        } else {
+            cmd.current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+        }
         slot.prepare(&mut cmd);
         cmd.stdin(Stdio::piped()).stdout(Stdio::piped());
         // Linux delivers PDEATHSIG when the spawning *thread* exits. A

@@ -14,7 +14,7 @@ import httpx2 as httpx
 import openai
 
 ROOT = Path(__file__).resolve().parents[1]
-BIN = ROOT / "target" / "release" / ("concord.exe" if os.name == "nt" else "concord")
+BIN = Path(os.environ.get("CONCORD_TEST_BIN", ROOT / "target" / "release" / ("concord.exe" if os.name == "nt" else "concord")))
 MODEL = "qwen2.5-0.5b-instruct-q4_k_m"
 HOST = socket.inet_ntoa(bytes([127, 0, 0, 1]))
 
@@ -26,16 +26,23 @@ class Node:
             sock.bind((HOST, 0))
             port = sock.getsockname()[1]
         self.url = f"http://{HOST}:{port}"
-        self.cli("init", "--models", str(ROOT / "models"), "--port", str(port))
+        with socket.socket() as sock:
+            sock.bind((HOST, 0))
+            peer = f"{HOST}:{sock.getsockname()[1]}"
+        self.cli("init", "--models", str(ROOT / "models"), "--port", str(port), "--peer", peer)
         self.cli("config", "set", "pool", pool)
         self.cli("config", "set", "host_mib", str(budget))
-        proc = subprocess.Popen([BIN, "--state", state, "serve"])
-        stack.callback(proc.wait, timeout=10)
-        stack.callback(proc.terminate)
         self.http = stack.enter_context(httpx.Client(trust_env=False, timeout=45))
         self.sdk = stack.enter_context(openai.OpenAI(
             api_key=self.cli("client-key").strip(), base_url=self.url + "/v1",
             http_client=self.http, max_retries=0, timeout=45))
+        self.stack = stack
+        self.start()
+
+    def start(self):
+        proc = self.proc = subprocess.Popen([BIN, "--state", self.state, "serve"])
+        self.stack.callback(proc.wait, timeout=10)
+        self.stack.callback(proc.terminate)
         for _ in range(300):
             if proc.poll() is not None:
                 raise RuntimeError("service startup failed")

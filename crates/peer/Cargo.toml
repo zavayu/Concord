@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [features]
+bundle = ["concord-runtime/bundle"]
 cuda-tests = []
 
 [dependencies]

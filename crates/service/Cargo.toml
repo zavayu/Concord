@@ -4,6 +4,9 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+[features]
+bundle = ["concord-peer/bundle"]
+
 [dependencies]
 concord-peer = { path = "../peer" }
 axum = {version="0.8",default-features=false,features=["http1","json","tokio"]}
