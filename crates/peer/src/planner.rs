@@ -268,6 +268,11 @@ impl<F: Fn(&[Span]) -> Result<()>> Search<'_, F> {
             // whole intercept by bytes rewarded unnecessary one-block CPU splits.
             let cold = if m.pool.cpu() {
                 rates.startup / 2 + (rates.startup / 2) * stage / full
+            } else if let Some(full) = m.samples.get(&(0, 24)).filter(|s| s.load > 0) {
+                // The same accelerator pays first-use costs even if a CPU takes
+                // one block. Use its observed intercept for unmeasured cuts.
+                full.load
+                    .saturating_add(full.prefill.saturating_sub(rates.prefill_per_row * rows))
             } else {
                 rates.startup
             };

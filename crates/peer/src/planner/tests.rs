@@ -233,3 +233,27 @@ fn cold_gpu_competition_replays_both_coordinators() {
         Mode::Local
     );
 }
+
+#[test]
+fn cold_gpu_first_use_also_applies_to_unmeasured_cuts() {
+    let mut v = fixture("ab");
+    let gpu = &mut v.machines[1];
+    gpu.pool = Pool::Vulkan;
+    gpu.device = 1 << 30;
+    gpu.rates = Rates::prior(gpu.pool);
+    // First automatic request at 129dee3.
+    gpu.samples.insert(
+        (0, 24),
+        Sample {
+            load: 861810,
+            prefill: 576970,
+            decode_step: 131244 / 31,
+            remote_floor_us: 0,
+            deviation: 0,
+        },
+    );
+    assert_eq!(best(&v).mode, Mode::Remote);
+    v.machines[1].device = 420 << 20;
+    v.machines[0].host = 420 << 20;
+    assert_eq!(best(&v).mode, Mode::Partitioned);
+}

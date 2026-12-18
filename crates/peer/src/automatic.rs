@@ -338,6 +338,7 @@ impl Scheduler {
         artifact: Artifact,
         opts: &QueueOptions,
         phases: &mut PlanningTimes,
+        preflight: Option<&str>,
     ) -> Result<View> {
         let inspection = Instant::now();
         let mut ids: Vec<_> = peer.node.book.lock().unwrap().keys().cloned().collect();
@@ -360,69 +361,95 @@ impl Scheduler {
                 .collect::<Vec<_>>()
         });
         phases.inspection_us += elapsed(inspection);
-        let links = Instant::now();
-        for (id, reading) in ids.into_iter().zip(readings) {
-            opts.check()?;
-            let r = match reading {
-                Ok(Some(r)) => r,
-                Ok(None) => {
-                    view.reasons.push("model unavailable or hidden");
+        opts.check()?;
+        // Overlap a local vocabulary lookup with uncached link probes. A peer
+        // never sees text from this optimization. Charge only unhidden wait.
+        let overlap = preflight.filter(|_| {
+            ids.len() > 1
+                && ids[0] == peer.id()
+                && readings[0]
+                    .as_ref()
+                    .is_ok_and(|r| r.as_ref().is_some_and(|r| r.host_available >= 128 << 20))
+                && readings[1..].iter().any(|r| matches!(r, Ok(Some(_))))
+                && self.links.lock().unwrap().is_empty()
+        });
+        thread::scope(|scope| -> Result<()> {
+            let links = Instant::now();
+            let pending = overlap
+                .map(|text| scope.spawn(move || peer.node.count_prompt(peer.id(), artifact, text)));
+            for (id, reading) in ids.into_iter().zip(readings) {
+                opts.check()?;
+                let r = match reading {
+                    Ok(Some(r)) => r,
+                    Ok(None) => {
+                        view.reasons.push("model unavailable or hidden");
+                        continue;
+                    }
+                    Err(_) => {
+                        view.reasons.push("inventory or telemetry unavailable");
+                        view.missing = true;
+                        continue;
+                    }
+                };
+                if r.sharing_paused && id != peer.id() {
+                    view.reasons.push("battery policy");
                     continue;
                 }
-                Err(_) => {
-                    view.reasons.push("inventory or telemetry unavailable");
-                    view.missing = true;
+                let warm = r
+                    .idle_range
+                    .filter(|(a, _, _)| *a == artifact)
+                    .map(|(_, b, e)| (b, e));
+                if id != peer.id() && !view.measure(self, peer, peer.id(), &id) {
                     continue;
                 }
-            };
-            if r.sharing_paused && id != peer.id() {
-                view.reasons.push("battery policy");
-                continue;
+                let m = Machine {
+                    id: id.clone(),
+                    pool: r.pool,
+                    host: if r.busy { r.host_cap } else { r.host_available },
+                    device: if r.busy {
+                        r.device_cap
+                    } else {
+                        r.device_available
+                    },
+                    warm,
+                    wait: if r.busy {
+                        1_000_000 * (1 + r.queued.min(4096) as u64)
+                    } else {
+                        0
+                    },
+                    cpu_busy: r.cpu_busy_percent.unwrap_or(0.),
+                    rates: Rates::prior(r.pool),
+                    samples: HashMap::new(),
+                };
+                view.readings.insert(id, r);
+                view.snapshot.machines.push(m);
             }
-            let warm = r
-                .idle_range
-                .filter(|(a, _, _)| *a == artifact)
-                .map(|(_, b, e)| (b, e));
-            if id != peer.id() && !view.measure(self, peer, peer.id(), &id) {
-                continue;
-            }
-            let m = Machine {
-                id: id.clone(),
-                pool: r.pool,
-                host: if r.busy { r.host_cap } else { r.host_available },
-                device: if r.busy {
-                    r.device_cap
-                } else {
-                    r.device_available
-                },
-                warm,
-                wait: if r.busy {
-                    1_000_000 * (1 + r.queued.min(4096) as u64)
-                } else {
-                    0
-                },
-                cpu_busy: r.cpu_busy_percent.unwrap_or(0.),
-                rates: Rates::prior(r.pool),
-                samples: HashMap::new(),
-            };
-            view.readings.insert(id, r);
-            view.snapshot.machines.push(m);
-        }
-        let ids: Vec<_> = view
-            .snapshot
-            .machines
-            .iter()
-            .map(|m| m.id.clone())
-            .collect();
-        for left in &ids {
-            for right in &ids {
-                if left != right && left != peer.id() {
-                    opts.check()?;
-                    view.measure(self, peer, left, right);
+            let ids: Vec<_> = view
+                .snapshot
+                .machines
+                .iter()
+                .map(|m| m.id.clone())
+                .collect();
+            for left in &ids {
+                for right in &ids {
+                    if left != right && left != peer.id() {
+                        opts.check()?;
+                        view.measure(self, peer, left, right);
+                    }
                 }
             }
-        }
-        phases.links_us += elapsed(links);
+            phases.links_us += elapsed(links);
+            if let Some(job) = pending {
+                let wait = Instant::now();
+                match job.join().map_err(|_| "count task failed")? {
+                    Ok(n) => view.local_count = Some(n),
+                    Err(e) if e.downcast_ref::<QueueError>() == Some(&QueueError::Busy) => {}
+                    Err(e) => return Err(e),
+                }
+                phases.tokenizer_us += elapsed(wait);
+            }
+            Ok(())
+        })?;
         Ok(view)
     }
     /// Choose and execute the user's exact artifact. Session keys are optional
@@ -455,7 +482,18 @@ impl Scheduler {
         let mut previous_failure = None;
         for attempt in 0..2 {
             let planning = Instant::now();
-            let mut view = self.discover(peer, artifact, options, &mut phases)?;
+            let mut view = self.discover(
+                peer,
+                artifact,
+                options,
+                &mut phases,
+                count.is_none().then_some(prompt),
+            )?;
+            if let Some(n) = view.local_count {
+                ensure((1..=2048 - limit).contains(&n), "context exceeded")?;
+                count = Some(n);
+                tokenizer = peer.id().to_owned();
+            }
             let mut req = Request {
                 origin: peer.id(),
                 artifact,
@@ -463,11 +501,6 @@ impl Scheduler {
                 limit: predicted_tokens,
             };
             if count.is_none() {
-                let rank = Instant::now();
-                let initial = view.choose(peer, self, req, None)?;
-                phases.ranking_us += elapsed(rank);
-                let counting = Instant::now();
-                let first = initial.winner.unwrap().stages.remove(0);
                 tokenizer = if view
                     .readings
                     .get(peer.id())
@@ -475,8 +508,12 @@ impl Scheduler {
                 {
                     peer.id().to_owned()
                 } else {
-                    first.peer
+                    let rank = Instant::now();
+                    let initial = view.choose(peer, self, req, None)?;
+                    phases.ranking_us += elapsed(rank);
+                    initial.winner.unwrap().stages.remove(0).peer
                 };
+                let counting = Instant::now();
                 let mut delay = Duration::from_millis(10);
                 let n = loop {
                     options.check()?;
@@ -576,6 +613,7 @@ pub struct AutoRequest<'a> {
 
 #[derive(Default)]
 struct View {
+    local_count: Option<usize>,
     snapshot: Snapshot,
     readings: HashMap<String, Resources>,
     reasons: Vec<&'static str>,
