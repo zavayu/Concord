@@ -89,8 +89,10 @@ impl Artifact {
         }
     }
     fn digest(self) -> String {
-        let index: serde_json::Value =
-            serde_json::from_str(include_str!("../../../fixtures/m0.json")).unwrap();
+        static INDEX: std::sync::LazyLock<serde_json::Value> = std::sync::LazyLock::new(|| {
+            serde_json::from_str(include_str!("../../../fixtures/m0.json")).unwrap()
+        });
+        let index = &*INDEX;
         index["models"][self.name()]["sha256"]
             .as_str()
             .unwrap()
@@ -117,7 +119,7 @@ impl Artifact {
         Ok((worker, bytes))
     }
 }
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Span {
     pub peer: String,
@@ -216,6 +218,12 @@ impl Plan {
 }
 #[derive(Default, Serialize, Deserialize, Debug)]
 pub struct Stats {
+    #[serde(default)]
+    pub load_us: u64,
+    #[serde(default)]
+    pub prefill_us: u64,
+    #[serde(default)]
+    pub decode_us: u64,
     #[serde(default, skip_serializing_if = "Pool::cpu")]
     pub pool: Pool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -288,6 +296,7 @@ struct Node {
     sent: Mutex<HashMap<String, Inventory>>,
     catalog: Mutex<Option<registry::Catalog>>,
     scanning: Mutex<()>,
+    counting: Mutex<()>,
     cpu_sample: Mutex<Option<(u64, u64)>>,
     limits: Mutex<Limits>,
     lease: Mutex<Option<admission::Lease>>,
@@ -416,6 +425,7 @@ impl Peer {
             sent: Mutex::default(),
             catalog: Mutex::new((startup.epoch != 0).then(registry::Catalog::default)),
             scanning: Mutex::default(),
+            counting: Mutex::default(),
             cpu_sample: Mutex::default(),
             limits: Mutex::default(),
             lease: Mutex::default(),

@@ -4,6 +4,20 @@ const PROBE: usize = 65536;
 impl Node {
     pub fn handle(&self, mut ctl: Pipe) -> Result<()> {
         let Msg::Hello { plan } = (match ctl.recv()? {
+            Msg::TokenCount { artifact, text } => {
+                let count = self.count_prompt(&ctl.peer, artifact, &text)?;
+                return ctl.send(Msg::Count(count));
+            }
+            Msg::LinkProfile { target } => {
+                self.contact(&ctl.peer)?;
+                ensure(
+                    self.shared && target != self.id && target != ctl.peer,
+                    "invalid link probe",
+                )?;
+                let p = self.probe(&target)?;
+                self.contact(&ctl.peer)?;
+                return ctl.send(Msg::LinkResult(p));
+            }
             Msg::Resources => {
                 self.contact(&ctl.peer)?;
                 ensure(self.shared || ctl.peer == self.id, "sharing disabled")?;
@@ -137,9 +151,11 @@ impl Node {
         ensure(matches!(ctl.recv()?, Msg::Load), "expected load")?;
         authorized()?;
         guard.check()?;
+        let load = Instant::now();
         let (mut worker, bytes, reused) = guard.load(&plan, span)?;
         guard.running(bytes)?;
         let mut stats = Stats {
+            load_us: load.elapsed().as_micros() as u64,
             reused,
             begin: span.begin,
             end: span.end,
@@ -195,7 +211,13 @@ impl Node {
             if matches!(msg, Msg::Finish) {
                 break;
             }
-            let Msg::Step { pos, rows, token } = msg else {
+            let Msg::Step {
+                pos,
+                rows,
+                token,
+                prefill,
+            } = msg
+            else {
                 return Err("expected step".into());
             };
             ensure(
@@ -206,22 +228,32 @@ impl Node {
             if self.kill.swap(false, Ordering::AcqRel) {
                 worker.test_kill()?;
             }
+            let computing;
             let out = if let Some(p) = input.as_mut() {
                 ensure(token.is_none(), "unexpected token")?;
                 let v = p.get_rows(pos, rows)?;
                 stats.activation_in += v.len() * 4;
+                computing = Instant::now();
                 worker.rows(&v)?
             } else if pos < prompt.len() {
                 ensure(
                     token.is_none() && pos + rows <= prompt.len(),
                     "prefill order",
                 )?;
+                computing = Instant::now();
                 worker.tokens(&prompt[pos..pos + rows])?
             } else {
                 decode += 1;
                 ensure(rows == 1 && decode < plan.limit, "decode limit")?;
+                computing = Instant::now();
                 worker.tokens(&[token.ok_or("missing decode token")?])?
             };
+            let elapsed = computing.elapsed().as_micros() as u64;
+            if prefill {
+                stats.prefill_us += elapsed
+            } else {
+                stats.decode_us += elapsed
+            }
             authorized()?;
             guard.check()?;
             let result = match out {

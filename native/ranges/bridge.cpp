@@ -42,12 +42,30 @@ struct Session {
             std::memcpy(data, src, f.bytes);
         };
         if (f.op != Tokenize && f.op != Chat && f.op != Piece && f.op != Forward &&
-            f.op != Transfer && f.op != Scores && f.op != LocalArtifact)
+            f.op != Transfer && f.op != Scores && f.op != LocalArtifact && f.op != CountChat)
             shape(0, 0, 0);
         if (f.op != Load && f.op != LoadVulkan && f.op != LoadCuda && f.op != Inspect &&
             f.op != Budget && f.op != DeviceMemory)
             check(!f.first && !f.end && !f.aux, "reserved");
         switch (f.op) {
+        case CountChat: {
+            check(!stage && !local_artifact.empty() && f.bytes && f.bytes <= 65536,
+                  "tokenizer input");
+            shape(3, 1, f.bytes);
+            auto mp = llama_model_default_params();
+            mp.vocab_only = true;
+            mp.n_gpu_layers = 0;
+            std::unique_ptr<llama_model, decltype(&llama_model_free)> model(
+                llama_model_load_from_file(local_artifact.c_str(), mp), llama_model_free);
+            check(bool(model), "tokenizer load");
+            const int n =
+                llama_tokenize(llama_model_get_vocab(model.get()), static_cast<char *>(data),
+                               int(f.bytes), nullptr, 0, false, true);
+            check(n < 0 && n >= -65536, "token count");
+            f.aux = uint64_t(-n);
+            f.type = f.rows = f.cols = f.bytes = 0;
+            break;
+        }
         case DeviceMemory: {
             check(!f.first && !f.end && (f.aux == 1 || f.aux == 2), "device query");
             auto device = discrete_accelerator(f.aux == 1 ? "Vulkan" : "CUDA");

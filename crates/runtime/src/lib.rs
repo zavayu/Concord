@@ -264,6 +264,7 @@ impl Session {
             15 => aux == arg,
             16 => self.span.is_some() && [t, r, c, n, aux] == [4, 1, 3, 24, 0],
             18 => [t, r, c, n, aux] == [4, 1, 2, 16, 0],
+            19 => (1..=65536).contains(&aux) && [t, r, c, n] == [0; 4],
             17 => [t, r, c, n, aux] == [0; 5],
             4 | 10 => aux == 0 && t == 1 && (1..=2048).contains(&r) && c == 1 && n == 4 * r,
             11 => aux <= 1 && t == 3 && r == 1 && c == n && n <= 512,
@@ -386,13 +387,23 @@ impl Session {
         let (_, v) = self.command(4, [3, 1, text.len() as u64], text.as_bytes(), [0; 3])?;
         Ok(bytemuck::pod_collect_to_vec(&v))
     }
-    pub fn chat(&mut self, prompt: &str) -> io::Result<Vec<i32>> {
+    fn chat_text(prompt: &str) -> io::Result<String> {
         if prompt.contains("<|") || prompt.len() > 60000 {
             return Err(bad("invalid prompt"));
         }
         let text = format!(
             "<|im_start|>system\nYou are Qwen, created by Alibaba Cloud. You are a helpful assistant.<|im_end|>\n<|im_start|>user\n{prompt}<|im_end|>\n<|im_start|>assistant\n"
         );
+        Ok(text)
+    }
+    pub fn count_chat(&mut self, prompt: &str) -> io::Result<usize> {
+        let text = Self::chat_text(prompt)?;
+        Ok(self
+            .command(19, [3, 1, text.len() as u64], text.as_bytes(), [0; 3])?
+            .0 as usize)
+    }
+    pub fn chat(&mut self, prompt: &str) -> io::Result<Vec<i32>> {
+        let text = Self::chat_text(prompt)?;
         let (_, v) = self.command(10, [3, 1, text.len() as u64], text.as_bytes(), [0; 3])?;
         Ok(bytemuck::pod_collect_to_vec(&v))
     }

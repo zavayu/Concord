@@ -228,6 +228,7 @@ fn stale_step_does_not_rewrite_kv() -> Result<()> {
     p.send(Msg::Prompt("Hello".into()))?;
     let Msg::Count(n) = p.recv()? else { panic!() };
     let first = || Msg::Step {
+        prefill: true,
         pos: 0,
         rows: n,
         token: None,

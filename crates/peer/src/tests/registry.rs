@@ -78,8 +78,12 @@ fn discovered_alias_and_withdrawal() -> Result<()> {
     assert!(!serde_json::to_string(&visible)?.contains("renamed"));
     assert!(c.inventory(b.id(), None)?.unwrap().models.is_empty());
     assert!(hold(&c, &b, &c.plan(q, vec![b.span(0, 24)], 1)).is_err());
+    let n = b.node.count_prompt(a.id(), q, "Hello")?;
+    assert!(b.node.count_prompt(c.id(), q, "Hello").is_err());
     let report = a.generate(q, vec![b.span(0, 24)], "Hello", 1, |_, _| Ok(()))?;
     assert_eq!(report.generated, 1);
+    assert_eq!(report.prompt_tokens, n);
+    assert!(report.stages[0].prefill_us > 0);
     let mut slot = hold(&a, &b, &a.plan(q, vec![b.span(0, 24)], 1))?;
     b.set_rules(vec![(q, Sharing::LocalOnly), (q, Sharing::Shared)])?;
     slot.send(Msg::Load)?;

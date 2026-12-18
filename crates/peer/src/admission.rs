@@ -61,18 +61,32 @@ pub struct Demand {
 }
 pub(super) fn stage_budget(model: Artifact, begin: u8, end: u8) -> Result<u64> {
     ensure(begin < end && end <= 24, "invalid range")?;
-    let index: serde_json::Value =
-        serde_json::from_str(include_str!("../../../fixtures/m5-memory.json"))?;
-    let m = &index[model.name()];
-    ensure(m["sha256"] == model.digest(), "unknown memory profile")?;
-    // Single-block estimates include the input and output tensors at their owners.
-    // Whole-model tied storage is counted only once.
+    struct Sizes {
+        prefix: [u64; 25],
+        whole: u64,
+    }
+    static TABLE: std::sync::LazyLock<[Sizes; 2]> = std::sync::LazyLock::new(|| {
+        let index: serde_json::Value =
+            serde_json::from_str(include_str!("../../../fixtures/m5-memory.json")).unwrap();
+        [Artifact::Qwen, Artifact::Tied].map(|a| {
+            let m = &index[a.name()];
+            assert_eq!(m["sha256"], a.digest());
+            let mut prefix = [0; 25];
+            for i in 0..24 {
+                prefix[i + 1] = prefix[i] + m["individual"][i].as_u64().unwrap();
+            }
+            Sizes {
+                prefix,
+                whole: m["whole"].as_u64().unwrap(),
+            }
+        })
+    });
+    let sizes = &TABLE[usize::from(model == Artifact::Tied)];
+    // Whole tied weights are counted once, separate endpoint owners each need a copy.
     let weights = if begin == 0 && end == 24 {
-        m["whole"].as_u64().ok_or("profile")?
+        sizes.whole
     } else {
-        (begin..end)
-            .map(|i| m["individual"][i as usize].as_u64().unwrap())
-            .sum()
+        sizes.prefix[end as usize] - sizes.prefix[begin as usize]
     };
     Ok(weights + (96 + u64::from(end - begin)) * MIB)
 }

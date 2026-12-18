@@ -520,3 +520,31 @@ impl Peer {
         Ok(result)
     }
 }
+
+impl Node {
+    pub(super) fn count_prompt(
+        &self,
+        caller: &str,
+        artifact: Artifact,
+        text: &str,
+    ) -> Result<usize> {
+        self.contact(caller)?;
+        let entry = self
+            .resolve(artifact, caller)?
+            .ok_or("tokenizer requires registry")?;
+        let _single = self.counting.try_lock().map_err(|_| "tokenizer busy")?;
+        let pinned = open(&entry.root, &entry.path)?;
+        ensure(stamp(&pinned)? == entry.stamp, "changed tokenizer")?;
+        let mut session = Session::worker()?;
+        session.local_artifact(&entry.path)?;
+        let n = session.count_chat(text)?;
+        session.shutdown()?;
+        self.contact(caller)?;
+        ensure(
+            self.resolve(artifact, caller)?.as_ref() == Some(&entry)
+                && stamp(&pinned)? == entry.stamp,
+            "tokenizer withdrawn",
+        )?;
+        Ok(n)
+    }
+}

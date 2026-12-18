@@ -1,5 +1,5 @@
 use super::*;
-pub const VERSION: u16 = 3;
+pub const VERSION: u16 = 4;
 const MAX: usize = 96 * 1024;
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -12,6 +12,14 @@ pub struct Envelope {
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub enum Msg {
+    TokenCount {
+        artifact: Artifact,
+        text: String,
+    },
+    LinkProfile {
+        target: String,
+    },
+    LinkResult(Profile),
     Resources,
     ResourceReport(Resources),
     SyncInventory(Option<String>),
@@ -54,6 +62,7 @@ pub enum Msg {
     Prompt(String),
     Count(usize),
     Step {
+        prefill: bool,
         pos: usize,
         rows: usize,
         token: Option<i32>,

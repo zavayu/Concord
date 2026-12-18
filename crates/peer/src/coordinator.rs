@@ -10,14 +10,19 @@ pub struct Report {
     pub first_us: u128,
     pub elapsed_us: u128,
 }
-#[derive(Serialize, Debug)]
+#[derive(Clone, Copy, Serialize, Deserialize, Debug)]
 pub struct Profile {
     pub median_ping_us: u128,
     pub upload_65536_us: u128,
 }
 impl Peer {
     pub fn profile(&self, id: &str) -> Result<Profile> {
-        let mut p = self.node.dial(id)?;
+        self.node.probe(id)
+    }
+}
+impl Node {
+    pub(super) fn probe(&self, id: &str) -> Result<Profile> {
+        let mut p = self.dial(id)?;
         p.send(Msg::Ping)?;
         p.expect_ok()?;
         let mut times = [0; 5];
@@ -39,6 +44,8 @@ impl Peer {
             upload_65536_us: start.elapsed().as_micros(),
         })
     }
+}
+impl Peer {
     pub(super) fn plan(&self, artifact: Artifact, stages: Vec<Span>, limit: usize) -> Plan {
         Plan {
             origin: self.id().into(),
@@ -139,6 +146,7 @@ impl Peer {
             for (i, c) in links.iter_mut().enumerate() {
                 self.node.contact(&c.peer)?;
                 c.send(Msg::Step {
+                    prefill: pos < n,
                     pos,
                     rows,
                     token: if i == 0 { token } else { None },
@@ -221,9 +229,11 @@ impl Peer {
         )?;
         let pool = self.node.pool;
         ensure(plan.stages[0].pool == pool, "wrong local pool")?;
+        let load = Instant::now();
         let (mut w, bytes, reused) = guard.load(plan, &plan.stages[0])?;
         guard.running(bytes)?;
         let mut stats = Stats {
+            load_us: load.elapsed().as_micros() as u64,
             reused,
             end: 24,
             pool,
@@ -241,9 +251,16 @@ impl Peer {
             } else {
                 std::slice::from_ref(&token)
             };
+            let computing = Instant::now();
             let Output::Token(id) = w.tokens(rows)? else {
                 return Err("missing projection".into());
             };
+            let elapsed = computing.elapsed().as_micros() as u64;
+            if stats.positions < ids.len() {
+                stats.prefill_us += elapsed
+            } else {
+                stats.decode_us += elapsed
+            }
             stats.calls += 1;
             stats.positions += rows.len();
             if stats.positions < ids.len() {

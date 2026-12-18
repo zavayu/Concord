@@ -26,7 +26,8 @@ enum Op : uint64_t {
     Budget,
     Usage,
     LocalArtifact,
-    DeviceMemory
+    DeviceMemory,
+    CountChat
 };
 #ifdef _WIN32
 #ifdef CONCORD_EXPORT
