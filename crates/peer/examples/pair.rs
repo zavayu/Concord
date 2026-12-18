@@ -77,8 +77,11 @@ fn main() -> Result<()> {
     let hybrid = args.len() == 3 && args[2] == "hybrid";
     let capacity = hybrid || (args.len() == 3 && args[2] == "capacity");
     let registry = args.len() == 3 && matches!(args[2].as_str(), "registry" | "lan");
-    let competition = args.len() == 3 && args[2] == "competition";
-    let magic = if competition {
+    let recheck = args.len() == 3 && args[2] == "recheck";
+    let competition = recheck || (args.len() == 3 && args[2] == "competition");
+    let magic = if recheck {
+        b"CM6B"
+    } else if competition {
         b"CM6A"
     } else if registry {
         if args[2] == "lan" { b"CM5L" } else { b"CM5R" }
@@ -186,7 +189,7 @@ fn main() -> Result<()> {
         }
     };
     if competition {
-        return paired::run(&peer, &id, desktop, smoke, pools, json!(profile));
+        return paired::run(&peer, &id, desktop, smoke, pools, json!(profile), recheck);
     }
     if capacity {
         println!("Paired. Checking 32B test compatibility.");

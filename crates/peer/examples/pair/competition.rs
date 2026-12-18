@@ -35,17 +35,19 @@ pub(super) fn run(
     smoke: bool,
     pools: [Pool; 2],
     profile: Value,
+    recheck: bool,
 ) -> Result<()> {
     let role = if desktop { "desktop" } else { "laptop" };
     let kind = if smoke { "loopback" } else { "physical" };
+    let suffix = if recheck { "-recheck" } else { "" };
     std::fs::create_dir_all("private/cross")?;
-    let mut file = std::fs::File::create(format!("private/cross/m6-{role}-{kind}.jsonl"))?;
+    let mut file = std::fs::File::create(format!("private/cross/m6-{role}-{kind}{suffix}.jsonl"))?;
     let mut log = |v: Value| -> Result<()> {
         writeln!(file, "{v}")?;
         file.flush()?;
         Ok(())
     };
-    log(json!({"role":role,"loopback":smoke,"profile":profile,"pools":pools}))?;
+    log(json!({"role":role,"recheck":recheck,"loopback":smoke,"profile":profile,"pools":pools}))?;
     let hosts = if desktop {
         [peer.id(), id]
     } else {
@@ -59,7 +61,7 @@ pub(super) fn run(
     };
     let cuts = if smoke { [12, 12] } else { [14, 12] };
     turn(peer, id, !desktop, 0)?;
-    if desktop {
+    if desktop && !recheck {
         println!("Checking both selected M4 cuts.");
         for (i, cut) in cuts.into_iter().enumerate() {
             for case in [Case::Ocean, Case::Long] {
@@ -100,6 +102,8 @@ pub(super) fn run(
                 })?;
             }
             vec!["desktop", "laptop", "auto"]
+        } else if recheck {
+            vec!["desktop", "laptop", "auto"]
         } else {
             vec!["desktop", "laptop", "dl", "ld", "auto"]
         };
@@ -132,6 +136,9 @@ pub(super) fn run(
                     )?;
                     let decision = out.decision;
                     let best = decision.winner.unwrap();
+                    if recheck && best.stages.len() != 1 {
+                        return Err("recheck requires single-device placement".into());
+                    }
                     let first = &best.stages[0];
                     selected = match (first.peer == hosts[0], best.stages.len() == 1) {
                         (true, true) => "desktop",
@@ -184,6 +191,6 @@ pub(super) fn run(
             turn(peer, id, true, phase + 1)?;
         }
     }
-    println!("Both origins completed. See private/cross/m6-{role}-{kind}.jsonl");
+    println!("Both origins completed. See private/cross/m6-{role}-{kind}{suffix}.jsonl");
     Ok(())
 }
