@@ -223,18 +223,23 @@ mod tests {
     fn directories_match_native_index() -> Result<()> {
         let index: serde_json::Value =
             serde_json::from_str(include_str!("../../../fixtures/m5-memory.json"))?;
-        for name in ["qwen", "tied", "qwen32"] {
+        for name in ["qwen", "tied"] {
             let path =
                 Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../models/{name}.gguf"));
             let meta = inspect_gguf(&path)?;
-            if name == "qwen32" {
-                assert_eq!(meta.layer_bytes.len(), 64);
-                continue;
-            }
             assert_eq!(meta.tensor_bytes, index[name]["whole"].as_u64().unwrap());
             assert_eq!(meta.tied, name == "tied");
             assert_eq!(meta.vocabulary, 151936);
         }
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires the separate 32B capacity artifact"]
+    fn capacity_directory_32b() -> Result<()> {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../models/qwen32.gguf");
+        let meta = inspect_gguf(&path)?;
+        assert_eq!(meta.layer_bytes.len(), 64);
         Ok(())
     }
 }

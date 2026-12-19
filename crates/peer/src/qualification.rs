@@ -3,7 +3,13 @@ use super::*;
 use concord_runtime::ScoreInput;
 
 const LIMITS: &str = include_str!("../../../fixtures/m4-cross.json");
-const GOLD: &str = include_str!("../../../fixtures/windows.json");
+// The head's unsplit CPU oracle must follow its platform's pinned
+// trajectory. The fixture is also part of the qualification binding.
+const GOLD: &str = if cfg!(windows) {
+    include_str!("../../../fixtures/windows.json")
+} else {
+    include_str!("../../../fixtures/linux.json")
+};
 const SUFFIX: &str = " The red boat sailed across the quiet lake.";
 
 #[derive(Clone, Copy, Serialize, Deserialize, Debug, PartialEq)]

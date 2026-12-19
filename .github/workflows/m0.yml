@@ -47,7 +47,11 @@ jobs:
       - run: cargo test --locked --test ranges -- --ignored --test-threads=1
       - run: cargo test --release --locked -p concord-runtime --lib -- --ignored --test-threads=1
       - run: cargo run --release --locked -p concord-runtime
-      - run: cargo test --release --locked -p concord-peer --lib -- --ignored --test-threads=1
+      # The CPU runners fetch the two small artifacts and build only CPU workers.
+      - name: Exercise CPU peer integration without the GPU or 32B fixtures
+        run: >-
+          cargo test --release --locked -p concord-peer --lib -- --ignored --test-threads=1
+          --skip telemetry::tests::vulkan_memory --skip gguf::tests::capacity_directory_32b
       - run: cargo run --release --locked -p concord-peer
       - run: cargo run --release --locked -p concord-peer --example isolated
       - name: Exercise the OpenAI client on two CPU peers
